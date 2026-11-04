@@ -2,25 +2,22 @@ import 'dart:developer';
 import 'package:dropdown_flutter/custom_dropdown.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:xpertbiz/core/utils/app_colors.dart';
 import 'package:xpertbiz/core/utils/validators.dart';
 import 'package:xpertbiz/core/widgtes/app_appbar.dart';
-import 'package:xpertbiz/core/widgtes/app_button.dart';
+import 'package:xpertbiz/core/widgtes/app_snackbar.dart';
 import 'package:xpertbiz/core/widgtes/app_text_field.dart';
 import 'package:xpertbiz/features/Lead/create_lead_bloc.dart/create_bloc.dart';
 import 'package:xpertbiz/features/Lead/create_lead_bloc.dart/create_event.dart';
 import 'package:xpertbiz/features/Lead/create_lead_bloc.dart/create_state.dart';
 import 'package:xpertbiz/features/Lead/presentation/widgets/helper_code.dart';
 import 'package:xpertbiz/features/Lead/presentation/widgets/search_dropdown.dart';
+import 'package:xpertbiz/features/auth/data/locale_data/hive_service.dart';
+import 'package:xpertbiz/features/auth/data/locale_data/login_response.dart';
 import 'package:xpertbiz/features/customers/create_customer/bloc/create_customer_bloc.dart';
 import 'package:xpertbiz/features/customers/create_customer/bloc/create_customer_event.dart';
 import 'package:xpertbiz/features/customers/create_customer/bloc/create_customer_state.dart';
+import 'package:xpertbiz/features/customers/create_customer/bloc/model/customer_payload_model.dart';
 import 'package:xpertbiz/features/customers/create_customer/bloc/model/update_customer_model.dart';
-import 'package:xpertbiz/features/customers/create_customer/screen/widgte/box_widget.dart';
-import '../../../../core/widgtes/custom_dropdown.dart';
-import '../../../auth/data/locale_data/hive_service.dart';
-import '../../../auth/data/locale_data/login_response.dart';
-import '../bloc/model/customer_payload_model.dart';
 
 class CreateCustomerScreen extends StatefulWidget {
   final bool edit;
@@ -34,7 +31,6 @@ class CreateCustomerScreen extends StatefulWidget {
 class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
   LoginResponse? user;
   bool? isEdit;
-  bool? isCredit;
 
   final _formKey = GlobalKey<FormState>();
   final _controllers = <String, TextEditingController>{};
@@ -53,12 +49,168 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
   String _adminId = '';
   String _userId = '';
   String _customerId = '';
-  bool status = false;
+  bool status = true;
 
   TextEditingController _getController(String key) {
     return _controllers.putIfAbsent(
       key,
       () => TextEditingController(),
+    );
+  }
+
+  CustomDropdownDecoration _dropdownDecoration({bool hasError = false}) {
+    return CustomDropdownDecoration(
+      closedFillColor: Colors.white,
+      closedBorder: Border.all(
+        color: hasError ? const Color(0xFFEF4444) : const Color(0xFFCBD5E1),
+        width: 1.1,
+      ),
+      closedBorderRadius: BorderRadius.circular(10),
+      hintStyle: const TextStyle(
+        color: Color(0xFF94A3B8),
+        fontSize: 13,
+        fontWeight: FontWeight.w400,
+      ),
+      headerStyle: const TextStyle(
+        color: Color(0xFF0F172A),
+        fontSize: 13.5,
+        fontWeight: FontWeight.w500,
+      ),
+      listItemStyle: const TextStyle(
+        color: Color(0xFF1E293B),
+        fontSize: 13.5,
+        fontWeight: FontWeight.w500,
+      ),
+    );
+  }
+
+  Widget _buildFieldLabel(String label, {bool isRequired = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 2, bottom: 6),
+      child: RichText(
+        text: TextSpan(
+          text: label,
+          style: const TextStyle(
+            fontSize: 12,
+            color: Color(0xFF334155),
+            fontWeight: FontWeight.w600,
+          ),
+          children: isRequired
+              ? [
+                  const TextSpan(
+                    text: ' *',
+                    style: TextStyle(
+                      color: Color(0xFFEF4444),
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ]
+              : [],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required List<Widget> children,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 20, color: const Color(0xFF2563EB)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReadOnlyBanner() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF3C7),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFCD34D)),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.lock_outline_rounded, color: Color(0xFFB45309), size: 20),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'View-Only Mode: You have read-only access to customer details.',
+              style: TextStyle(
+                color: Color(0xFF92400E),
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -72,10 +224,9 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
       _customerId = details.customerId;
       status = details.status;
 
-      // Store industry from response (make sure it's not empty)
+      // Store industry from response
       if (details.industry.isNotEmpty) {
         _industryNotifier.value = details.industry;
-        // Update the bloc state with loaded industry
         _customerBloc.add(IndustrySelectedEvent(details.industry));
       }
 
@@ -107,9 +258,9 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
 
   void checkAccess() {
     if (widget.edit == true) {
-      isEdit = user?.moduleAccess.customerEdit;
+      isEdit = user?.moduleAccess.customerEdit ?? true;
     } else {
-      isEdit = user?.moduleAccess.customerCreate;
+      isEdit = user?.moduleAccess.customerCreate ?? true;
     }
   }
 
@@ -168,7 +319,6 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
   void _updateCustomer() {
     if (_formKey.currentState?.validate() != true) return;
 
-    // Get the current lead state to access selected values
     final leadState = _leadBloc.state;
     String selectedCountry = '';
     String selectedState = '';
@@ -179,13 +329,11 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
       selectedState = leadState.selectedState?.name ?? _selectedState;
       selectedCity = leadState.selectedCity?.name ?? _selectedCity;
     } else {
-      // Fallback to stored values
       selectedCountry = _selectedCountry;
       selectedState = _selectedState;
       selectedCity = _selectedCity;
     }
 
-    // Get the current industry value
     String industryValue = _industryNotifier.value ?? '';
     if (industryValue.isEmpty && _customerBloc.state is CustomerFormValid) {
       industryValue =
@@ -193,7 +341,6 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
               '';
     }
 
-    // Get form values from controllers
     final payload = UpdateCustomerRequest(
       employeeId: null,
       customerId: _customerId.isNotEmpty ? _customerId : widget.id ?? '',
@@ -228,7 +375,6 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
   void _onCreateCustomer() {
     if (_formKey.currentState?.validate() != true) return;
 
-    // Get the current lead state to access selected values
     final leadState = _leadBloc.state;
     String selectedCountry = '';
     String selectedState = '';
@@ -240,7 +386,6 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
       selectedCity = leadState.selectedCity?.name ?? '';
     }
 
-    // Get the current industry value
     String industryValue = _industryNotifier.value ?? '';
     if (industryValue.isEmpty && _customerBloc.state is CustomerFormValid) {
       industryValue =
@@ -248,7 +393,6 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
               '';
     }
 
-    // Create form model from controllers and bloc state
     final customerForm = CustomerFormModel(
       companyName: _getController('companyName').text.trim(),
       email: _getController('email').text.trim(),
@@ -268,11 +412,10 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
     );
 
     if (!customerForm.isFormValid()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please fill all required fields'),
-          backgroundColor: Colors.red,
-        ),
+      AppSnackBar.show(
+        context,
+        message: 'Please fill all required fields',
+        type: SnackBarType.error,
       );
       return;
     }
@@ -287,30 +430,27 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
         BlocListener<CreateCustomerBloc, CreateCustomerState>(
           listener: (context, state) {
             if (state is CustomerCreateSuccess) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Customer created successfully!'),
-                  backgroundColor: Colors.green,
-                ),
+              AppSnackBar.show(
+                context,
+                message: 'Customer created successfully!',
+                type: SnackBarType.success,
               );
               Navigator.of(context).pop(true);
             }
 
             if (state is UpdateCustomerError) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(state.error),
-                  backgroundColor: Colors.red,
-                ),
+              AppSnackBar.show(
+                context,
+                message: state.error,
+                type: SnackBarType.error,
               );
             }
 
             if (state is CustomerCreateFailure) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(state.error),
-                  backgroundColor: Colors.red,
-                ),
+              AppSnackBar.show(
+                context,
+                message: state.error,
+                type: SnackBarType.error,
               );
             }
 
@@ -319,11 +459,10 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
             }
 
             if (state is UpdateCustomerLoadState) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Customer updated successfully!'),
-                  backgroundColor: Colors.green,
-                ),
+              AppSnackBar.show(
+                context,
+                message: 'Customer updated successfully!',
+                type: SnackBarType.success,
               );
               Navigator.of(context).pop(true);
             }
@@ -331,266 +470,255 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
         ),
       ],
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: const Color(0xFFF8FAFC),
         appBar: CommonAppBar(
-          title: widget.edit ? 'Update Customer' : 'Create New Customer',
+          title: widget.edit ? 'Update Customer' : 'Create Customer',
         ),
+        bottomNavigationBar: _buildBottomActionBar(context),
         body: Form(
           key: _formKey,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                commonBox(context, 'Basic Information'),
-                const SizedBox(height: 16),
-                AppTextField(
-                  showLabel: true,
-                  isRequired: true,
-                  enabled: isEdit ?? true,
-                  labelText: 'Company Name',
-                  hint: 'Company Name',
-                  keyboardType: TextInputType.name,
-                  controller: _getController('companyName'),
-                  validator: Validators.validateCompanyName,
-                ),
-                const SizedBox(height: 16),
-                Row(
+                if (isEdit == false) _buildReadOnlyBanner(),
+
+                // ── Card 1: Company Details ──
+                _buildSectionCard(
+                  icon: Icons.business_rounded,
+                  title: 'Company Details',
+                  subtitle: 'Legal name, industry and commercial profile',
                   children: [
-                    Expanded(
-                      child: AppTextField(
-                        enabled: isEdit ?? true,
-                        showLabel: true,
-                        labelText: 'Email',
-                        keyboardType: TextInputType.emailAddress,
-                        hint: 'abc@gmail.com',
-                        controller: _getController('email'),
-                        validator: (value) => value?.isEmpty == true
-                            ? null
-                            : Validators.validateEmail(value),
-                      ),
+                    AppTextField(
+                      showLabel: true,
+                      isRequired: true,
+                      enabled: isEdit ?? true,
+                      labelText: 'Company Name',
+                      hint: 'Enter registered company name',
+                      keyboardType: TextInputType.name,
+                      controller: _getController('companyName'),
+                      validator: Validators.validateCompanyName,
                     ),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: ValueListenableBuilder<String?>(
-                        valueListenable: _industryNotifier,
-                        builder: (context, industryValue, child) {
-                          log('ValueListenableBuilder rebuilt with: $industryValue');
-
-                          return BlocBuilder<CreateCustomerBloc,
-                              CreateCustomerState>(
-                            buildWhen: (previous, current) {
-                              // Only rebuild when state type changes
-                              return previous.runtimeType !=
-                                  current.runtimeType;
-                            },
-                            builder: (context, state) {
-                              // Get industry value from different possible states
-                              String? finalIndustryValue = industryValue;
-
-                              if (finalIndustryValue == null ||
-                                  finalIndustryValue.isEmpty) {
-                                if (state is CustomerFormValid) {
-                                  finalIndustryValue =
-                                      state.customerForm.industry;
-                                } else if (state is GetCustomerLoadState) {
-                                  // Already handled by ValueListenable
-                                }
-                              }
-
-                              log('Current industry in UI: $finalIndustryValue, State type: ${state.runtimeType}');
-
-                              // Check if the value exists in the items list
-                              // If not, set to null to avoid the Flutter error
-                              final validValue = finalIndustryValue != null &&
-                                      finalIndustryValue.isNotEmpty &&
-                                      CreateLeadConstants.industries
-                                          .contains(finalIndustryValue)
-                                  ? finalIndustryValue
-                                  : null;
-
-                              return CustomDropdown<String>(
-                                enabled: isEdit ?? true,
-                                key: ValueKey<String?>(
-                                    'industry_${validValue ?? 'null'}'),
-                                showLabel: true,
-                                isRequired: true,
-                                labelText: 'Industry',
-                                hintText: 'Select Industry',
-                                value: validValue,
-                                items: CreateLeadConstants.industries,
-                                onChanged: _onIndustryChanged,
-                                itemLabel: (v) => v,
-                              );
-                            },
-                          );
-                        },
-                      ),
+                    const SizedBox(height: 16),
+                    ValueListenableBuilder<String?>(
+                      valueListenable: _industryNotifier,
+                      builder: (context, industryValue, _) {
+                        return _buildIndustryDropdown(industryValue);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppTextField(
+                            showLabel: true,
+                            enabled: isEdit ?? true,
+                            keyboardType: TextInputType.number,
+                            labelText: 'Annual Revenue',
+                            hint: '0.00',
+                            controller: _getController('revenue'),
+                            validator: (value) => value?.isEmpty == true
+                                ? null
+                                : Validators.validateRevenue(value),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: AppTextField(
+                            showLabel: true,
+                            enabled: isEdit ?? true,
+                            labelText: 'Website',
+                            hint: 'www.example.com',
+                            keyboardType: TextInputType.url,
+                            controller: _getController('website'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    AppTextField(
+                      enabled: isEdit ?? true,
+                      showLabel: true,
+                      labelText: 'Email Address',
+                      keyboardType: TextInputType.emailAddress,
+                      hint: 'info@company.com',
+                      controller: _getController('email'),
+                      validator: (value) => value?.isEmpty == true
+                          ? null
+                          : Validators.validateEmail(value),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                Row(
+
+                // ── Card 2: Contact Numbers ──
+                _buildSectionCard(
+                  icon: Icons.phone_rounded,
+                  title: 'Contact Information',
+                  subtitle: 'Primary and secondary phone lines',
                   children: [
-                    Expanded(
-                      child: AppTextField(
-                        showLabel: true,
-                        enabled: isEdit ?? true,
-                        keyboardType: TextInputType.number,
-                        labelText: 'Annual Revenue',
-                        hint: 'Enter Annual Revenue',
-                        controller: _getController('revenue'),
-                        validator: (value) => value?.isEmpty == true
-                            ? null
-                            : Validators.validateRevenue(value),
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: AppTextField(
-                        showLabel: true,
-                        enabled: isEdit ?? true,
-                        labelText: 'Website',
-                        hint: 'Enter website url',
-                        keyboardType: TextInputType.url,
-                        controller: _getController('website'),
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppTextField(
+                            enabled: isEdit ?? true,
+                            showLabel: true,
+                            isRequired: true,
+                            keyboardType: TextInputType.phone,
+                            labelText: 'Primary Number',
+                            hint: 'Enter 10-digit number',
+                            isTenDigitPhone: true,
+                            controller: _getController('primaryNumber'),
+                            validator: Validators.validatePhone,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: AppTextField(
+                            showLabel: true,
+                            enabled: isEdit ?? true,
+                            keyboardType: TextInputType.phone,
+                            labelText: 'Secondary Number',
+                            hint: 'Optional phone number',
+                            controller: _getController('secondaryNumber'),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                Row(
+
+                // ── Card 3: Address Information ──
+                _buildSectionCard(
+                  icon: Icons.location_on_rounded,
+                  title: 'Billing & Physical Address',
+                  subtitle: 'Official registered address for invoicing',
                   children: [
-                    Expanded(
-                      child: AppTextField(
-                        enabled: isEdit ?? true,
-                        showLabel: true,
-                        isRequired: true,
-                        keyboardType: TextInputType.phone,
-                        labelText: 'Primary Number',
-                        hint: 'Enter Number',
-                        isTenDigitPhone: true,
-                        controller: _getController('primaryNumber'),
-                        validator: Validators.validatePhone,
-                      ),
+                    AppTextField(
+                      showLabel: true,
+                      enabled: isEdit ?? true,
+                      isRequired: true,
+                      labelText: 'Street Address',
+                      hint: 'Enter street name, building or suite',
+                      keyboardType: TextInputType.streetAddress,
+                      controller: _getController('streetAddress'),
+                      validator: (value) =>
+                          Validators.validateRequired(value, 'Street address'),
                     ),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: AppTextField(
-                        // isTenDigitPhone: true,
-                        showLabel: true,
-                        enabled: isEdit ?? true,
-                        keyboardType: TextInputType.phone,
-                        labelText: 'Secondary Number',
-                        hint: 'Enter Number',
-                        controller: _getController('secondaryNumber'),
-                      ),
+                    const SizedBox(height: 16),
+                    BlocBuilder<CreateLeadBloc, CreateLeadState>(
+                      builder: (context, leadState) {
+                        return _buildLocationDropdowns(leadState);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    AppTextField(
+                      enabled: isEdit ?? true,
+                      showLabel: true,
+                      isRequired: true,
+                      labelText: 'ZIP / Postal Code',
+                      hint: 'Enter ZIP code',
+                      keyboardType: TextInputType.number,
+                      controller: _getController('zipCode'),
+                      validator: (value) =>
+                          Validators.validateRequired(value, 'ZIP Code'),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                commonBox(context, 'Address Information'),
-                const SizedBox(height: 16),
-                AppTextField(
-                  showLabel: true,
-                  enabled: isEdit ?? true,
-                  isRequired: true,
-                  labelText: 'Street Address',
-                  hint: 'Enter Street Address',
-                  keyboardType: TextInputType.streetAddress,
-                  controller: _getController('streetAddress'),
-                  validator: (value) =>
-                      Validators.validateRequired(value, 'Street address'),
-                ),
-                const SizedBox(height: 16),
-                BlocBuilder<CreateLeadBloc, CreateLeadState>(
-                  builder: (context, leadState) {
-                    return _buildLocationDropdowns(leadState);
-                  },
-                ),
-                const SizedBox(height: 16),
-                AppTextField(
-                  enabled: isEdit ?? true,
-                  showLabel: true,
-                  isRequired: true,
-                  labelText: 'ZIP Code',
-                  hint: 'Enter ZIP code',
-                  keyboardType: TextInputType.number,
-                  controller: _getController('zipCode'),
-                  validator: (value) =>
-                      Validators.validateRequired(value, 'ZIP Code'),
-                ),
-                const SizedBox(height: 16),
-                commonBox(context, 'Additional Information'),
-                const SizedBox(height: 16),
-                Row(
+
+                // ── Card 4: Tax & Compliance ──
+                _buildSectionCard(
+                  icon: Icons.receipt_long_rounded,
+                  title: 'Tax & Compliance',
+                  subtitle: 'GST and PAN tax identification details',
                   children: [
-                    Expanded(
-                      child: AppTextField(
-                        enabled: isEdit ?? true,
-                        showLabel: true,
-                        labelText: 'GSTIN',
-                        hint: 'Enter GSTIN',
-                        keyboardType: TextInputType.multiline,
-                        controller: _getController('gstin'),
-                        validator: (value) => value?.isEmpty == true
-                            ? null
-                            : Validators.validateGSTIN(value),
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: AppTextField(
-                        showLabel: true,
-                        enabled: isEdit ?? true,
-                        labelText: 'PAN Number',
-                        hint: 'PAN Number',
-                        keyboardType: TextInputType.multiline,
-                        controller: _getController('pan'),
-                        validator: (value) => value?.isEmpty == true
-                            ? null
-                            : Validators.validatePAN(value),
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppTextField(
+                            enabled: isEdit ?? true,
+                            showLabel: true,
+                            labelText: 'GSTIN',
+                            hint: 'Enter 15-digit GSTIN',
+                            keyboardType: TextInputType.text,
+                            controller: _getController('gstin'),
+                            validator: (value) => value?.isEmpty == true
+                                ? null
+                                : Validators.validateGSTIN(value),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: AppTextField(
+                            showLabel: true,
+                            enabled: isEdit ?? true,
+                            labelText: 'PAN Number',
+                            hint: 'Enter 10-digit PAN',
+                            keyboardType: TextInputType.text,
+                            controller: _getController('pan'),
+                            validator: (value) => value?.isEmpty == true
+                                ? null
+                                : Validators.validatePAN(value),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                AppTextField(
-                  showLabel: true,
-                  enabled: isEdit ?? true,
-                  labelText: 'Description',
-                  hint: 'Enter Description',
-                  maxLines: 4,
-                  controller: _getController('description'),
+
+                // ── Card 5: Additional Notes ──
+                _buildSectionCard(
+                  icon: Icons.description_rounded,
+                  title: 'Additional Notes',
+                  subtitle: 'Internal remarks or customer background context',
+                  children: [
+                    AppTextField(
+                      showLabel: true,
+                      enabled: isEdit ?? true,
+                      labelText: 'Description / Notes',
+                      hint: 'Enter relevant background notes or commercial context...',
+                      maxLines: 4,
+                      controller: _getController('description'),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 32),
-                widget.edit
-                    ? BlocBuilder<CreateCustomerBloc, CreateCustomerState>(
-                        builder: (context, state) {
-                          final isLoading = state is UpdateCustomerLoadingState;
-                          return Button(
-                            isValid: isEdit == false ? false : true,
-                            isLoading: isLoading,
-                            text: 'Update Customer',
-                            onPressed: _updateCustomer,
-                          );
-                        },
-                      )
-                    : BlocBuilder<CreateCustomerBloc, CreateCustomerState>(
-                        builder: (context, state) {
-                          final isLoading = state is CustomerLoading;
-                          return Button(
-                            isValid: widget.edit == true ? false : true,
-                            isLoading: isLoading,
-                            text: 'Create Customer',
-                            onPressed: isLoading ? null : _onCreateCustomer,
-                          );
-                        },
-                      ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildIndustryDropdown(String? currentSelected) {
+    final industries = List<String>.from(CreateLeadConstants.industries);
+    if (currentSelected != null &&
+        currentSelected.trim().isNotEmpty &&
+        !industries.any((i) =>
+            i.trim().toLowerCase() == currentSelected.trim().toLowerCase())) {
+      industries.add(currentSelected.trim());
+    }
+
+    final matching = industries.firstWhere(
+      (i) => i.trim().toLowerCase() == (currentSelected ?? '').trim().toLowerCase(),
+      orElse: () => '',
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildFieldLabel('Industry', isRequired: true),
+        DropdownFlutter<String>(
+          key: ValueKey('industry_${matching.isNotEmpty ? matching : 'none'}'),
+          enabled: isEdit ?? true,
+          initialItem: matching.isNotEmpty ? matching : null,
+          decoration: _dropdownDecoration(),
+          hintText: 'Select Industry',
+          items: industries,
+          onChanged: _onIndustryChanged,
+        ),
+      ],
     );
   }
 
@@ -618,14 +746,13 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CreateLeadHelper.buildLabel('Country', isRequired: true),
-        const SizedBox(height: 8),
+        _buildFieldLabel('Country', isRequired: true),
         state.countriesLoading
             ? CreateLeadHelper.buildDropdownLoading()
             : DropdownFlutter<CountryName>.search(
                 enabled: isEdit ?? true,
                 initialItem: matchingCountry,
-                decoration: const CustomDropdownDecoration(),
+                decoration: _dropdownDecoration(),
                 hintText: 'Select Country',
                 items: state.countries,
                 onChanged: _onCountryChanged,
@@ -644,13 +771,13 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CreateLeadHelper.buildLabel('State', isRequired: true),
-        const SizedBox(height: 8),
+        _buildFieldLabel('State', isRequired: true),
         state.statesLoading
             ? CreateLeadHelper.buildDropdownLoading()
             : DropdownFlutter<StateName>.search(
+                enabled: isEdit ?? true,
                 initialItem: matchingState,
-                decoration: const CustomDropdownDecoration(),
+                decoration: _dropdownDecoration(),
                 hintText: 'Select State',
                 items: state.states,
                 onChanged: _onStateChanged,
@@ -669,13 +796,13 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CreateLeadHelper.buildLabel('City', isRequired: true),
-        const SizedBox(height: 8),
+        _buildFieldLabel('City', isRequired: true),
         state.citiesLoading
             ? CreateLeadHelper.buildDropdownLoading()
             : DropdownFlutter<CityName>.search(
+                enabled: isEdit ?? true,
                 initialItem: matchingCity,
-                decoration: const CustomDropdownDecoration(),
+                decoration: _dropdownDecoration(),
                 hintText: 'Select City',
                 items: state.cities,
                 onChanged: _onCityChanged,
@@ -694,6 +821,89 @@ class _CreateCustomerScreenState extends State<CreateCustomerScreen> {
     return items.firstWhere(
       (item) => getName(item) == selectedName,
       orElse: () => items.first,
+    );
+  }
+
+  Widget _buildBottomActionBar(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => Navigator.pop(context),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF64748B),
+                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: BlocBuilder<CreateCustomerBloc, CreateCustomerState>(
+                builder: (context, state) {
+                  final isLoading = widget.edit
+                      ? state is UpdateCustomerLoadingState
+                      : state is CustomerLoading;
+                  final canSubmit = isEdit ?? true;
+
+                  return ElevatedButton(
+                    onPressed: (!canSubmit || isLoading)
+                        ? null
+                        : (widget.edit ? _updateCustomer : _onCreateCustomer),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2563EB),
+                      disabledBackgroundColor: const Color(0xFF93C5FD),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: isLoading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : Text(
+                            widget.edit ? 'Update Customer' : 'Create Customer',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
+                          ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
