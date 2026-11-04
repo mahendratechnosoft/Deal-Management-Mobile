@@ -25,6 +25,36 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  bool _rememberMe = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedCredentials();
+  }
+
+  void _loadSavedCredentials() {
+    final remember = AuthLocalStorage.getRememberMe();
+    final email = AuthLocalStorage.getSavedEmail();
+    final password = AuthLocalStorage.getSavedPassword();
+
+    if (remember && email != null && email.isNotEmpty) {
+      _emailController.text = email;
+      if (password != null && password.isNotEmpty) {
+        _passwordController.text = password;
+      }
+      _rememberMe = true;
+    } else if (email != null && email.isNotEmpty) {
+      // In case remember me was true when saved
+      _emailController.text = email;
+      if (password != null && password.isNotEmpty) {
+        _passwordController.text = password;
+      }
+      _rememberMe = true;
+    } else {
+      _rememberMe = remember;
+    }
+  }
 
   @override
   void dispose() {
@@ -54,6 +84,13 @@ class _LoginScreenState extends State<LoginScreen> {
         child: BlocConsumer<AuthBloc, AuthState>(
           listener: (context, state) {
             if (state is AuthSuccess) {
+              // Persist or clear credentials on successful login
+              AuthLocalStorage.saveCredentials(
+                email: _emailController.text.trim(),
+                password: _passwordController.text.trim(),
+                rememberMe: _rememberMe,
+              );
+
               AppSnackBar.show(
                 context,
                 message: AppStrings.success,
@@ -114,20 +151,73 @@ class _LoginScreenState extends State<LoginScreen> {
                                 obscureText: true,
                                 prefixIcon: const Icon(Icons.lock_outline),
                               ),
-                              SizedBox(height: Responsive.h(8)),
+                              SizedBox(height: Responsive.h(10)),
 
-                              /// Forgot Password
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: TextButton(
-                                  onPressed: () {},
-                                  child: Text(
-                                    AppStrings.forgotPass,
-                                    style: TextStyle(
-                                      fontSize: Responsive.sp(12),
+                              /// Remember Me & Forgot Password Row
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  GestureDetector(
+                                    onTap: () {
+                                      setState(() {
+                                        _rememberMe = !_rememberMe;
+                                      });
+                                    },
+                                    behavior: HitTestBehavior.opaque,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        SizedBox(
+                                          width: 20,
+                                          height: 20,
+                                          child: Checkbox(
+                                            value: _rememberMe,
+                                            activeColor: const Color(0xFF2563EB),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            side: const BorderSide(
+                                              color: Color(0xFF94A3B8),
+                                              width: 1.5,
+                                            ),
+                                            materialTapTargetSize:
+                                                MaterialTapTargetSize.shrinkWrap,
+                                            onChanged: (val) {
+                                              setState(() {
+                                                _rememberMe = val ?? true;
+                                              });
+                                            },
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          'Remember me',
+                                          style: TextStyle(
+                                            fontSize: Responsive.sp(12),
+                                            fontWeight: FontWeight.w500,
+                                            color: const Color(0xFF475569),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ),
+                                  TextButton(
+                                    onPressed: () {},
+                                    style: TextButton.styleFrom(
+                                      padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                    child: Text(
+                                      AppStrings.forgotPass,
+                                      style: TextStyle(
+                                        fontSize: Responsive.sp(12),
+                                        color: const Color(0xFF2563EB),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                               SizedBox(height: Responsive.h(16)),
 

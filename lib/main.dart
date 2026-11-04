@@ -29,6 +29,7 @@ void main() async {
   Hive.registerAdapter(ModuleAccessAdapter());
   Hive.registerAdapter(LoginResponseAdapter());
   await Hive.openBox<LoginResponse>(ApiConstants.boxName);
+  await Hive.openBox('authCredentials');
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
   ]);
