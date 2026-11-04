@@ -1,12 +1,8 @@
-import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:xpertbiz/core/utils/app_colors.dart';
-import 'package:xpertbiz/core/utils/responsive.dart';
 import 'package:xpertbiz/core/utils/validators.dart';
 import 'package:xpertbiz/core/widgtes/app_appbar.dart';
-import 'package:xpertbiz/core/widgtes/app_button.dart';
 import 'package:xpertbiz/core/widgtes/app_snackbar.dart';
 import 'package:xpertbiz/core/widgtes/app_text_field.dart';
 import 'package:xpertbiz/core/widgtes/attchment_widget.dart';
@@ -26,13 +22,9 @@ class CreateTask extends StatefulWidget {
 
 class _CreateTaskState extends State<CreateTask> {
   final subjectController = TextEditingController();
-
   final hourlyRateController = TextEditingController();
-
   final estimateHoursController = TextEditingController();
-
   final descriptionController = TextEditingController();
-
   final _formKey = GlobalKey<FormState>();
 
   @override
@@ -42,398 +34,541 @@ class _CreateTaskState extends State<CreateTask> {
   }
 
   @override
+  void dispose() {
+    subjectController.dispose();
+    hourlyRateController.dispose();
+    estimateHoursController.dispose();
+    descriptionController.dispose();
+    super.dispose();
+  }
+
+  void _onSubmit(CreateTaskState state) {
+    if (!_formKey.currentState!.validate()) return;
+
+    if (state.startDate == null) {
+      AppSnackBar.show(
+        context,
+        message: 'Start date is required',
+        type: SnackBarType.error,
+      );
+      return;
+    }
+    if (state.dueDate == null) {
+      AppSnackBar.show(
+        context,
+        message: 'Due date is required',
+        type: SnackBarType.error,
+      );
+      return;
+    }
+
+    final request = CreateTaskRequest(
+      task: Task(
+        subject: subjectController.text.trim(),
+        startDate: formatDate(state.startDate),
+        endDate: formatDate(state.dueDate),
+        priority: state.priority,
+        relatedTo: state.relatedTo,
+        relatedToId: state.assignee,
+        relatedToName: state.relatedToId ?? '',
+        hourlyRate:
+            double.tryParse(hourlyRateController.text.trim()) ?? 0,
+        estimatedHours:
+            double.tryParse(estimateHoursController.text.trim()) ?? 0,
+        description: descriptionController.text.trim(),
+        assignedEmployees: [
+          Employee(
+            employeeId: state.assignIdValue,
+            name: state.assignNameValue,
+          )
+        ],
+        followersEmployees: [
+          Employee(
+            employeeId: state.followerId,
+            name: state.followerName,
+          )
+        ],
+      ),
+      taskAttachments: state.attachments
+          .map(
+            (file) => TaskAttachment(
+              fileName: file.name,
+              contentType:
+                  file.extension ?? 'application/octet-stream',
+              data: '',
+            ),
+          )
+          .toList(),
+    );
+
+    context.read<CreateTaskBloc>().add(
+          SubmitCreateTask(request: request),
+        );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: CommonAppBar(title: 'Create Task'),
-      body: SafeArea(
-        minimum: const EdgeInsets.all(10),
-        child: BlocListener<CreateTaskBloc, CreateTaskState>(
-          listener: (context, state) {
-            if (state.taskCreated) {
-              AppSnackBar.show(
-                type: SnackBarType.success,
-                context,
-                message: 'Task created successfully',
-              );
-              GoRouter.of(context).pop(true);
-            }
+    return BlocListener<CreateTaskBloc, CreateTaskState>(
+      listener: (context, state) {
+        if (state.taskCreated) {
+          AppSnackBar.show(
+            type: SnackBarType.success,
+            context,
+            message: 'Task created successfully',
+          );
+          GoRouter.of(context).pop(true);
+        }
 
-            if (state.errorMessage != null) {
-              AppSnackBar.show(
-                type: SnackBarType.error,
-                context,
-                message: state.errorMessage!,
-              );
-            }
-          },
-          child: BlocBuilder<CreateTaskBloc, CreateTaskState>(
-            builder: (context, state) {
-              log('Assignees count: ${state.assigneesList.length}');
+        if (state.errorMessage != null) {
+          AppSnackBar.show(
+            type: SnackBarType.error,
+            context,
+            message: state.errorMessage!,
+          );
+        }
+      },
+      child: BlocBuilder<CreateTaskBloc, CreateTaskState>(
+        builder: (context, state) {
+          return Scaffold(
+            backgroundColor: const Color(0xFFF8FAFC),
+            appBar: const CommonAppBar(title: 'Create Task'),
+            bottomNavigationBar: _buildBottomActionBar(state),
+            body: state.isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(color: Color(0xFF2563EB)),
+                  )
+                : _buildForm(context, state),
+          );
+        },
+      ),
+    );
+  }
 
-              final assigneeDropdownItems = [
-                DropdownItem(id: '', name: 'Select Assign'),
-                ...state.assigneesList
-                    .where((e) => e.employeeId != state.followerId)
-                    .map(
-                      (e) => DropdownItem(
-                        id: e.employeeId,
-                        name: e.name,
-                      ),
-                    ),
-              ];
+  Widget _buildForm(BuildContext context, CreateTaskState state) {
+    final assigneeDropdownItems = [
+      DropdownItem(id: '', name: 'Select Assignee'),
+      ...state.assigneesList
+          .where((e) => e.employeeId != state.followerId)
+          .map(
+            (e) => DropdownItem(
+              id: e.employeeId,
+              name: e.name,
+            ),
+          ),
+    ];
 
-              final followerDropdownItems = [
-                DropdownItem(id: '', name: 'Select Follower'),
-                ...state.assigneesList
-                    .where((e) => e.employeeId != state.assignIdValue)
-                    .map(
-                      (e) => DropdownItem(
-                        id: e.employeeId,
-                        name: e.name,
-                      ),
-                    ),
-              ];
+    final followerDropdownItems = [
+      DropdownItem(id: '', name: 'Select Follower'),
+      ...state.assigneesList
+          .where((e) => e.employeeId != state.assignIdValue)
+          .map(
+            (e) => DropdownItem(
+              id: e.employeeId,
+              name: e.name,
+            ),
+          ),
+    ];
 
-              final assigneeItems = [
-                DropdownItem(id: '', name: 'Non selected'),
-                ...getAssigneeItems(state),
-              ];
-              if (state.isLoading) {
-                return const Center(child: CircularProgressIndicator());
-              }
+    final assigneeItems = [
+      DropdownItem(id: '', name: 'None selected'),
+      ...getAssigneeItems(state),
+    ];
 
-              return Form(
-                key: _formKey,
-                child: ListView(
+    return Form(
+      key: _formKey,
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Card 1: Task Information
+            _buildSectionCard(
+              icon: Icons.task_alt_rounded,
+              title: 'Task Details',
+              subtitle: 'Subject, status and priority level',
+              children: [
+                AppTextField(
+                  hint: 'Enter task subject',
+                  controller: subjectController,
+                  showLabel: true,
+                  labelText: 'Subject',
+                  validator: (vl) => Validators.required(vl, 'Subject'),
+                  isRequired: true,
+                ),
+                const SizedBox(height: 16),
+                CustomDropdown<String>(
+                  showLabel: true,
+                  labelText: 'Priority',
+                  items: const [
+                    'Non selected',
+                    'Low',
+                    'Medium',
+                    'High',
+                    'Urgent',
+                  ],
+                  value: state.priority,
+                  onChanged: (value) {
+                    if (value != null) {
+                      context
+                          .read<CreateTaskBloc>()
+                          .add(PriorityChange(value));
+                    }
+                  },
+                  itemLabel: (item) => item,
+                ),
+              ],
+            ),
+
+            // Card 2: Schedule & Budget
+            _buildSectionCard(
+              icon: Icons.calendar_month_rounded,
+              title: 'Schedule & Budget',
+              subtitle: 'Timeline dates and estimated effort',
+              children: [
+                Row(
                   children: [
-                    Text(
-                      'Fill in the task information below',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                        fontSize: Responsive.sp(14),
+                    Expanded(
+                      child: CustomDatePicker(
+                        hintText: 'Start Date',
+                        showLabel: true,
+                        labelText: 'Start Date',
+                        isRequired: true,
+                        selectedDate: state.startDate,
+                        errorText: 'Date is required',
+                        onDateSelected: (date) {
+                          context
+                              .read<CreateTaskBloc>()
+                              .add(TaskStartDateChanged(date));
+                        },
                       ),
                     ),
-                    const SizedBox(height: 15),
-
-                    AppTextField(
-                      hint: 'Subject',
-                      controller: subjectController,
-                      showLabel: true,
-                      labelText: 'Subject',
-                      validator: (vl) {
-                        return Validators.required(vl, 'Subject');
-                      },
-                      isRequired: true,
-                    ),
-                    const SizedBox(height: 15),
-
-                    AppTextField(
-                      hint: '0:00',
-                      controller: hourlyRateController,
-                      keyboardType: TextInputType.number,
-                      labelText: 'Hourly Rate',
-                      showLabel: true,
-                    ),
-                    const SizedBox(height: 15),
-
-                    /// START & DUE DATE
-                    Row(
-                      children: [
-                        Expanded(
-                          child: CustomDatePicker(
-                            hintText: 'Start Date',
-                            showLabel: true,
-                            labelText: 'Start Date',
-                            isRequired: true,
-                            selectedDate: state.startDate,
-                            errorText: 'Date is required',
-                            onDateSelected: (date) {
-                              context
-                                  .read<CreateTaskBloc>()
-                                  .add(TaskStartDateChanged(date));
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: CustomDatePicker(
-                            hintText: 'Due Date',
-                            showLabel: true,
-                            labelText: 'Due Date',
-                            isRequired: true,
-                            selectedDate: state.dueDate,
-                            errorText: 'Date is required',
-                            onDateSelected: (date) {
-                              log('Due Date: $date');
-                              context
-                                  .read<CreateTaskBloc>()
-                                  .add(TaskDueDateChanged(date));
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 15),
-
-                    /// RELATED TO DROPDOWN
-                    CustomDropdown<String>(
-                      showLabel: true,
-                      labelText: 'Related To',
-                      items: const [
-                        'Non selected',
-                        'Lead',
-                        'Customer',
-                        'Proposal',
-                        'Proforma',
-                        'Invoice'
-                      ],
-                      value: state.relatedTo,
-                      validator: (value) {
-                        if (value == null) {
-                          return 'Related To is required';
-                        }
-                        return null;
-                      },
-                      onChanged: (value) {
-                        //  log('response ${state.relatedTo}');
-                        if (value != null) {
-                          context.read<CreateTaskBloc>().add(RelatedChange(
-                                value,
-                              ));
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: CustomDatePicker(
+                        hintText: 'Due Date',
+                        showLabel: true,
+                        labelText: 'Due Date',
+                        isRequired: true,
+                        selectedDate: state.dueDate,
+                        errorText: 'Date is required',
+                        onDateSelected: (date) {
                           context
                               .read<CreateTaskBloc>()
-                              .add(FetchListEvent(value: value));
-                        }
-                      },
-                      itemLabel: (item) => item,
-                    ),
-                    state.relatedTo == 'Non selected'
-                        ? SizedBox.shrink()
-                        : const SizedBox(height: 15),
-
-                    state.relatedTo == 'Non selected'
-                        ? SizedBox.shrink()
-                        : CustomDropdown<DropdownItem>(
-                            showLabel: true,
-                            labelText: state.relatedTo == 'Non selected'
-                                ? 'Assignees'
-                                : 'Select ${state.relatedTo}',
-                            items: assigneeItems,
-                            value: assigneeItems.firstWhere(
-                              (item) {
-                                return item.id == state.assignee;
-                              },
-                              orElse: () => assigneeItems[0],
-                            ),
-                            onChanged: (value) {
-                              if (value != null) {
-                                context
-                                    .read<CreateTaskBloc>()
-                                    .add(DependsLelatedtoEvent(value));
-                              }
-                            },
-                            itemLabel: (item) => item.name,
-                          ),
-
-                    const SizedBox(height: 15),
-                    CustomDropdown<DropdownItem>(
-                      showLabel: true,
-                      labelText: 'Assignees',
-                      items: assigneeDropdownItems,
-                      value: state.assignIdValue.isEmpty
-                          ? assigneeDropdownItems.first
-                          : assigneeDropdownItems.firstWhere(
-                              (item) => item.id == state.assignIdValue,
-                              orElse: () => assigneeDropdownItems.first,
-                            ),
-                      onChanged: (value) {
-                        if (value == null) return;
-
-                        context.read<CreateTaskBloc>().add(
-                              AssigneesDropDownEvent(
-                                id: value.id,
-                                name: value.name,
-                              ),
-                            );
-                      },
-                      itemLabel: (item) => item.name,
-                    ),
-
-                    const SizedBox(height: 15),
-                    CustomDropdown<DropdownItem>(
-                      showLabel: true,
-                      labelText: 'Followers',
-                      items: followerDropdownItems,
-                      value: state.followerId.isEmpty
-                          ? followerDropdownItems.first
-                          : followerDropdownItems.firstWhere(
-                              (item) => item.id == state.followerId,
-                              orElse: () => followerDropdownItems.first,
-                            ),
-                      onChanged: (value) {
-                        if (value == null) return;
-
-                        context.read<CreateTaskBloc>().add(
-                              FollowerChange(
-                                value.name,
-                                value.id,
-                              ),
-                            );
-                      },
-                      itemLabel: (item) => item.name,
-                    ),
-
-                    const SizedBox(height: 15),
-
-                    /// PRIORITY DROPDOWN
-                    CustomDropdown<String>(
-                      showLabel: true,
-                      labelText: 'Priority',
-                      items: const [
-                        'Non selected',
-                        'Low',
-                        'Medium',
-                        'High',
-                        'Urgent',
-                      ],
-                      value: state.priority,
-                      validator: (value) {
-                        // if (value == null || value == 'Non selected') {
-                        //   return 'Priority is required';
-                        // }
-                        return null;
-                      },
-                      onChanged: (value) {
-                        if (value != null) {
-                          context
-                              .read<CreateTaskBloc>()
-                              .add(PriorityChange(value));
-                        }
-                      },
-                      itemLabel: (item) => item,
-                    ),
-                    const SizedBox(height: 15),
-
-                    AppTextField(
-                      hint: '0:00',
-                      controller: estimateHoursController,
-                      keyboardType: TextInputType.number,
-                      labelText: 'Estimate hours',
-                      showLabel: true,
-                    ),
-                    const SizedBox(height: 15),
-                    AppTextField(
-                      hint: 'Add Description',
-                      controller: descriptionController,
-                      maxLines: 4,
-                      labelText: 'Task Description',
-                      showLabel: true,
-                      isRequired: false,
-                      minLength: 0,
-                      maxLength: 200,
-                    ),
-
-                    const SizedBox(height: 15),
-                    AttachmentPicker(
-                      maxFiles: 4,
-                      maxFileSizeMB: 5,
-                      allowedExtensions: [
-                        'pdf',
-                        'doc',
-                        'docx',
-                        'txt',
-                        'jpg',
-                        'jpeg',
-                        'png'
-                      ],
-                      onFilesChanged: (files) {
-                        context
-                            .read<CreateTaskBloc>()
-                            .add(AttachmentsChanged(files));
-                      },
-                    ),
-                    const SizedBox(height: 15),
-                    Button(
-                      isLoading: state.isLoading,
-                      text: 'Create Task',
-                      onPressed: state.isLoading
-                          ? null
-                          : () {
-                              if (!_formKey.currentState!.validate()) return;
-
-                              if (state.startDate == null) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                      content: Text('Start date is required')),
-                                );
-                                return;
-                              }
-                              if (state.dueDate == null) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                      content: Text('Due date is required')),
-                                );
-                                return;
-                              }
-
-                              final request = CreateTaskRequest(
-                                task: Task(
-                                  subject: subjectController.text.trim(),
-                                  startDate: formatDate(state.startDate),
-                                  endDate: formatDate(state.dueDate),
-                                  priority: state.priority,
-                                  relatedTo: state.relatedTo,
-                                  relatedToId: state.assignee,
-                                  relatedToName: state.relatedToId ?? '',
-                                  hourlyRate: double.tryParse(
-                                          hourlyRateController.text.trim()) ??
-                                      0,
-                                  estimatedHours: double.tryParse(
-                                          estimateHoursController.text
-                                              .trim()) ??
-                                      0,
-                                  description:
-                                      descriptionController.text.trim(),
-                                  assignedEmployees: [
-                                    Employee(
-                                      employeeId: state.assignIdValue,
-                                      name: state.assignNameValue,
-                                    )
-                                  ],
-                                  followersEmployees: [
-                                    Employee(
-                                      employeeId: state.followerId,
-                                      name: state.followerName,
-                                    )
-                                  ],
-                                ),
-
-                                /// Attachments converted correctly
-                                taskAttachments: state.attachments
-                                    .map(
-                                      (file) => TaskAttachment(
-                                        fileName: file.name,
-                                        contentType: file.extension ??
-                                            'application/octet-stream',
-                                        data:
-                                            '', // backend accepts empty string
-                                      ),
-                                    )
-                                    .toList(),
-                              );
-
-                              context.read<CreateTaskBloc>().add(
-                                    SubmitCreateTask(request: request),
-                                  );
-                            },
+                              .add(TaskDueDateChanged(date));
+                        },
+                      ),
                     ),
                   ],
                 ),
-              );
-            },
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppTextField(
+                        hint: '0.00',
+                        controller: hourlyRateController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        labelText: 'Hourly Rate (\$)',
+                        showLabel: true,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: AppTextField(
+                        hint: '0',
+                        controller: estimateHoursController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        labelText: 'Estimate Hours',
+                        showLabel: true,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+
+            // Card 3: Association & Team
+            _buildSectionCard(
+              icon: Icons.group_work_rounded,
+              title: 'Association & Team',
+              subtitle: 'Related record and responsible team members',
+              children: [
+                CustomDropdown<String>(
+                  showLabel: true,
+                  labelText: 'Related To',
+                  items: const [
+                    'Non selected',
+                    'Lead',
+                    'Customer',
+                    'Proposal',
+                    'Proforma',
+                    'Invoice',
+                  ],
+                  value: state.relatedTo,
+                  onChanged: (value) {
+                    if (value != null) {
+                      context.read<CreateTaskBloc>().add(RelatedChange(value));
+                      context
+                          .read<CreateTaskBloc>()
+                          .add(FetchListEvent(value: value));
+                    }
+                  },
+                  itemLabel: (item) => item,
+                ),
+                if (state.relatedTo != 'Non selected') ...[
+                  const SizedBox(height: 16),
+                  CustomDropdown<DropdownItem>(
+                    showLabel: true,
+                    labelText: 'Select ${state.relatedTo}',
+                    items: assigneeItems,
+                    value: assigneeItems.firstWhere(
+                      (item) => item.id == state.assignee,
+                      orElse: () => assigneeItems.first,
+                    ),
+                    onChanged: (value) {
+                      if (value != null) {
+                        context
+                            .read<CreateTaskBloc>()
+                            .add(DependsLelatedtoEvent(value));
+                      }
+                    },
+                    itemLabel: (item) => item.name,
+                  ),
+                ],
+                const SizedBox(height: 16),
+                CustomDropdown<DropdownItem>(
+                  showLabel: true,
+                  labelText: 'Assignee',
+                  items: assigneeDropdownItems,
+                  value: state.assignIdValue.isEmpty
+                      ? assigneeDropdownItems.first
+                      : assigneeDropdownItems.firstWhere(
+                          (item) => item.id == state.assignIdValue,
+                          orElse: () => assigneeDropdownItems.first,
+                        ),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    context.read<CreateTaskBloc>().add(
+                          AssigneesDropDownEvent(
+                            id: value.id,
+                            name: value.name,
+                          ),
+                        );
+                  },
+                  itemLabel: (item) => item.name,
+                ),
+                const SizedBox(height: 16),
+                CustomDropdown<DropdownItem>(
+                  showLabel: true,
+                  labelText: 'Follower',
+                  items: followerDropdownItems,
+                  value: state.followerId.isEmpty
+                      ? followerDropdownItems.first
+                      : followerDropdownItems.firstWhere(
+                          (item) => item.id == state.followerId,
+                          orElse: () => followerDropdownItems.first,
+                        ),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    context.read<CreateTaskBloc>().add(
+                          FollowerChange(
+                            value.name,
+                            value.id,
+                          ),
+                        );
+                  },
+                  itemLabel: (item) => item.name,
+                ),
+              ],
+            ),
+
+            // Card 4: Description & Attachments
+            _buildSectionCard(
+              icon: Icons.description_rounded,
+              title: 'Description & Attachments',
+              subtitle: 'Comprehensive instructions and reference documents',
+              children: [
+                AppTextField(
+                  hint: 'Add detailed task description...',
+                  controller: descriptionController,
+                  maxLines: 4,
+                  labelText: 'Task Description',
+                  showLabel: true,
+                  isRequired: false,
+                  minLength: 0,
+                  maxLength: 500,
+                ),
+                const SizedBox(height: 16),
+                AttachmentPicker(
+                  maxFiles: 4,
+                  maxFileSizeMB: 5,
+                  allowedExtensions: const [
+                    'pdf',
+                    'doc',
+                    'docx',
+                    'txt',
+                    'jpg',
+                    'jpeg',
+                    'png'
+                  ],
+                  onFilesChanged: (files) {
+                    context
+                        .read<CreateTaskBloc>()
+                        .add(AttachmentsChanged(files));
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required List<Widget> children,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 20, color: const Color(0xFF2563EB)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBottomActionBar(CreateTaskState state) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => Navigator.pop(context),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF64748B),
+                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: ElevatedButton(
+                onPressed: state.isLoading ? null : () => _onSubmit(state),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2563EB),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: state.isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Text(
+                        'Create Task',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+              ),
+            ),
+          ],
         ),
       ),
     );

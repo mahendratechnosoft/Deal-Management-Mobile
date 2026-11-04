@@ -59,15 +59,31 @@ class TaskListSuccess extends TaskListState {
   });
 
   List<TaskList> get filteredTasks {
+    final query = filter.search.trim().toLowerCase();
     return tasks.where((task) {
-      final titleMatch =
-          task.subject.toLowerCase().contains(filter.search.toLowerCase());
+      final titleMatch = query.isEmpty ||
+          task.subject.toLowerCase().contains(query) ||
+          task.relatedToName.toLowerCase().contains(query) ||
+          task.assignedEmployees.any((a) => a.name.toLowerCase().contains(query));
       final statusMatch =
           filter.status == 'All' || task.status == filter.status;
       final priorityMatch =
-          filter.priority == 'All' || task.priority == filter.priority;
+          filter.priority == 'All' ||
+          task.priority.toLowerCase() == filter.priority.toLowerCase();
       return titleMatch && statusMatch && priorityMatch;
     }).toList();
+  }
+
+  int countForStatus(String status) {
+    if (status == 'All') return tasks.length;
+    return tasks.where((t) => t.status == status).length;
+  }
+
+  int countForPriority(String priority) {
+    if (priority == 'All') return tasks.length;
+    return tasks
+        .where((t) => t.priority.toLowerCase() == priority.toLowerCase())
+        .length;
   }
 
   TaskListSuccess copyWith({

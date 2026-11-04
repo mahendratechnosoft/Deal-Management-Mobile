@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:xpertbiz/core/utils/app_colors.dart';
-import 'package:xpertbiz/core/utils/responsive.dart';
 import 'package:xpertbiz/core/widgtes/custom_dropdown.dart';
 import '../../create_task/model/assign_model.dart';
 
 String statusLable(String? apiStatus) {
   if (apiStatus == null) return 'Not started';
-  return taskStatusMap[apiStatus] ?? 'Not_started';
+  return taskStatusMap[apiStatus] ?? 'Not started';
 }
 
 Widget infoRow({required String title, required String value}) {
@@ -17,7 +15,7 @@ Widget infoRow({required String title, required String value}) {
         style: const TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w500,
-          color: AppColors.textPrimary,
+          color: Color(0xFF64748B),
         ),
       ),
       const Spacer(),
@@ -25,8 +23,8 @@ Widget infoRow({required String title, required String value}) {
         value,
         style: const TextStyle(
           fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: AppColors.textPrimary,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF0F172A),
         ),
       ),
     ],
@@ -47,33 +45,50 @@ Widget assigneeRow({
   required DropdownItem item,
   required VoidCallback onRemove,
 }) {
-  return Padding(
-    padding: const EdgeInsets.all(8.0),
+  final initials = _getInitials(item.name);
+
+  return Container(
+    margin: const EdgeInsets.only(right: 8, top: 4, bottom: 4),
+    padding: const EdgeInsets.fromLTRB(6, 4, 8, 4),
+    decoration: BoxDecoration(
+      color: const Color(0xFFEFF6FF),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: const Color(0xFFBFDBFE)),
+    ),
     child: Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        /// Avatar (Initials)
-        Chip(
-          backgroundColor: AppColors.primaryDark,
-          label: Text(
-            _getInitials(item.name),
-            style: TextStyle(
+        CircleAvatar(
+          radius: 12,
+          backgroundColor: const Color(0xFF2563EB),
+          child: Text(
+            initials,
+            style: const TextStyle(
               color: Colors.white,
-              fontSize: Responsive.sp(8),
-              fontWeight: FontWeight.w600,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
-
-        const SizedBox(width: 5),
+        const SizedBox(width: 6),
+        Text(
+          item.name.replaceAll(' ✓', ''),
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF1E293B),
+          ),
+        ),
+        const SizedBox(width: 4),
         InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(12),
           onTap: onRemove,
-          child: Padding(
-            padding: const EdgeInsets.all(4),
+          child: const Padding(
+            padding: EdgeInsets.all(2),
             child: Icon(
-              Icons.close,
-              size: 18,
-              color: Colors.red.shade400,
+              Icons.close_rounded,
+              size: 14,
+              color: Color(0xFF64748B),
             ),
           ),
         ),
@@ -83,11 +98,11 @@ Widget assigneeRow({
 }
 
 String _getInitials(String name) {
-  final parts = name.trim().split(' ');
-  if (parts.length == 1) {
-    return name;
-  }
-  return name;
+  final cleaned = name.replaceAll(' ✓', '').trim();
+  if (cleaned.isEmpty) return '?';
+  final parts = cleaned.split(RegExp(r'\s+'));
+  if (parts.length == 1) return parts.first[0].toUpperCase();
+  return (parts.first[0] + parts.last[0]).toUpperCase();
 }
 
 const Map<String, String> taskStatusMap = {
