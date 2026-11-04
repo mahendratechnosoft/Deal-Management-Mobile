@@ -1,21 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:xpertbiz/features/task_module/task/bloc/task_state.dart';
+import 'package:xpertbiz/features/task_module/task/data/repo/task_repo.dart';
 import '../task_ui_constants.dart';
+import 'task_filter_sheet.dart';
 
 class TaskFilterBar extends StatefulWidget {
   final TaskFilter filter;
   final TaskListSuccess state;
+  final TaskRepository repository;
   final ValueChanged<String> onSearch;
-  final ValueChanged<String> onStatus;
-  final ValueChanged<String> onPriority;
+  final ValueChanged<TaskFilter> onApplyFilter;
+  final VoidCallback onResetFilter;
 
   const TaskFilterBar({
     super.key,
     required this.filter,
     required this.state,
+    required this.repository,
     required this.onSearch,
-    required this.onStatus,
-    required this.onPriority,
+    required this.onApplyFilter,
+    required this.onResetFilter,
   });
 
   @override
@@ -51,10 +55,22 @@ class _TaskFilterBarState extends State<TaskFilterBar> {
     widget.onSearch('');
   }
 
+  void _openFilterSheet() {
+    showTaskFilterBottomSheet(
+      context: context,
+      currentFilter: widget.filter,
+      repository: widget.repository,
+      onApply: widget.onApplyFilter,
+      onReset: widget.onResetFilter,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final hasActive = widget.filter.hasActiveFilters;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(
@@ -64,318 +80,248 @@ class _TaskFilterBarState extends State<TaskFilterBar> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 🔍 Full-width Search Field
-          SizedBox(
-            height: 44,
-            child: TextField(
-              controller: _searchController,
-              onChanged: widget.onSearch,
-              style: const TextStyle(fontSize: 13.5, color: Color(0xFF0F172A)),
-              decoration: InputDecoration(
-                hintText: 'Search tasks by title, related to, assignee...',
-                hintStyle: const TextStyle(
-                  fontSize: 13,
-                  color: Color(0xFF94A3B8),
-                  fontWeight: FontWeight.w400,
-                ),
-                prefixIcon: const Icon(
-                  Icons.search_rounded,
-                  size: 20,
-                  color: Color(0xFF64748B),
-                ),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        onPressed: _clearSearch,
-                      )
-                    : null,
-                filled: true,
-                fillColor: const Color(0xFFF1F5F9),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 10),
-
-          // 📊 Custom Modern Status Dropdown
-          _buildStatusDropdown(context),
-
-          const SizedBox(height: 10),
-
-          // 🎯 Priority Chips Filter
-          _buildPriorityChips(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatusDropdown(BuildContext context) {
-    final isAll = widget.filter.status == 'All' || widget.filter.status.isEmpty;
-    final currentStatusLabel = isAll ? 'All Tasks' : getTaskStatusLabel(widget.filter.status);
-    final currentColor = isAll ? const Color(0xFF2563EB) : getTaskStatusColor(widget.filter.status);
-    final currentCount = widget.state.countForStatus(widget.filter.status);
-
-    return InkWell(
-      onTap: () => _showStatusPickerBottomSheet(context),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFCBD5E1), width: 1.1),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 9,
-              height: 9,
-              decoration: BoxDecoration(
-                color: currentColor,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'Status: ',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w500,
-                color: Color(0xFF64748B),
-              ),
-            ),
-            Expanded(
-              child: Text(
-                currentStatusLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: currentColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '$currentCount',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                  color: currentColor,
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-            const Icon(
-              Icons.keyboard_arrow_down_rounded,
-              color: Color(0xFF64748B),
-              size: 20,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showStatusPickerBottomSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        final currentSelection = widget.filter.status;
-
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 18),
-                  child: Text(
-                    'Select Task Status',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
+          // 🔍 Search Bar + Filter Button Row
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 44,
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: widget.onSearch,
+                    style: const TextStyle(
+                      fontSize: 13.5,
                       color: Color(0xFF0F172A),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Divider(height: 1, color: Color(0xFFF1F5F9)),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: taskStatusFilterOptions.map((item) {
-                        final val = item['value']!;
-                        final label = item['label']!;
-                        final isSelected = currentSelection == val;
-                        final color = val == 'All'
-                            ? const Color(0xFF2563EB)
-                            : getTaskStatusColor(val);
-                        final count = widget.state.countForStatus(val);
-
-                        return InkWell(
-                          onTap: () {
-                            Navigator.pop(context);
-                            widget.onStatus(val);
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 13),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? const Color(0xFFEFF6FF)
-                                  : Colors.transparent,
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 10,
-                                  height: 10,
-                                  decoration: BoxDecoration(
-                                    color: color,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    label,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: isSelected
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                      color: isSelected
-                                          ? const Color(0xFF1D4ED8)
-                                          : const Color(0xFF1E293B),
-                                    ),
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 9, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: color.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    '$count',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: color,
-                                    ),
-                                  ),
-                                ),
-                                if (isSelected) ...[
-                                  const SizedBox(width: 10),
-                                  const Icon(
-                                    Icons.check_circle_rounded,
-                                    color: Color(0xFF2563EB),
-                                    size: 18,
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        );
-                      }).toList(),
+                    decoration: InputDecoration(
+                      hintText: 'Search tasks by title, assignee...',
+                      hintStyle: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF94A3B8),
+                        fontWeight: FontWeight.w400,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        size: 20,
+                        color: Color(0xFF64748B),
+                      ),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              onPressed: _clearSearch,
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: const Color(0xFFF1F5F9),
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 14),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildPriorityChips() {
-    return SizedBox(
-      height: 32,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: taskPriorityFilterOptions.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final priority = taskPriorityFilterOptions[index];
-          final isSelected = widget.filter.priority.toLowerCase() ==
-              priority.toLowerCase();
-          final color = priority == 'All'
-              ? const Color(0xFF2563EB)
-              : getTaskPriorityColor(priority);
-
-          return InkWell(
-            onTap: () => widget.onPriority(priority),
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? color.withValues(alpha: 0.12)
-                    : const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isSelected ? color : const Color(0xFFE2E8F0),
-                  width: isSelected ? 1.2 : 1,
                 ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (priority != 'All') ...[
-                    Icon(
-                      Icons.flag_rounded,
-                      size: 12,
-                      color: isSelected ? color : const Color(0xFF64748B),
+              const SizedBox(width: 10),
+              // 🎛️ Filter Button
+              InkWell(
+                onTap: _openFilterSheet,
+                borderRadius: BorderRadius.circular(12),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 13),
+                  decoration: BoxDecoration(
+                    color: hasActive
+                        ? const Color(0xFF2563EB)
+                        : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: hasActive
+                          ? const Color(0xFF2563EB)
+                          : const Color(0xFFE2E8F0),
+                      width: 1.2,
                     ),
-                    const SizedBox(width: 4),
-                  ],
-                  Text(
-                    priority == 'All' ? 'All Priority' : priority,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight:
-                          isSelected ? FontWeight.w700 : FontWeight.w500,
-                      color: isSelected ? color : const Color(0xFF475569),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.tune_rounded,
+                        size: 19,
+                        color: hasActive
+                            ? Colors.white
+                            : const Color(0xFF475569),
+                      ),
+                      if (hasActive) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '${widget.filter.activeFilterCount}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF2563EB),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          // 🏷️ Active Filter Chips Row (appears only when filters are active)
+          if (hasActive) ...[
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  // 1. List Type Chip
+                  if (widget.filter.listType.toLowerCase() != 'all' &&
+                      widget.filter.listType.isNotEmpty)
+                    _buildActiveChip(
+                      label: 'Type: ${widget.filter.listType.toUpperCase()}',
+                      onRemove: () {
+                        widget.onApplyFilter(
+                          widget.filter.copyWith(listType: 'all'),
+                        );
+                      },
+                    ),
+
+                  // 2. Status Chip
+                  if (widget.filter.status != 'All' &&
+                      widget.filter.status.isNotEmpty)
+                    _buildActiveChip(
+                      label:
+                          'Status: ${getTaskStatusLabel(widget.filter.status)}',
+                      color: getTaskStatusColor(widget.filter.status),
+                      onRemove: () {
+                        widget.onApplyFilter(
+                          widget.filter.copyWith(status: 'All'),
+                        );
+                      },
+                    ),
+
+                  // 3. Priority Chip
+                  if (widget.filter.priority != 'All' &&
+                      widget.filter.priority.isNotEmpty)
+                    _buildActiveChip(
+                      label: 'Priority: ${widget.filter.priority}',
+                      color: getTaskPriorityColor(widget.filter.priority),
+                      onRemove: () {
+                        widget.onApplyFilter(
+                          widget.filter.copyWith(priority: 'All'),
+                        );
+                      },
+                    ),
+
+                  // 4. Assignee Chip
+                  if (widget.filter.assignEmployeeId != null &&
+                      widget.filter.assignEmployeeId!.isNotEmpty)
+                    _buildActiveChip(
+                      label:
+                          'Assignee: ${widget.filter.assignEmployeeName ?? 'Selected'}',
+                      onRemove: () {
+                        widget.onApplyFilter(
+                          widget.filter.copyWith(clearAssignee: true),
+                        );
+                      },
+                    ),
+
+                  // 5. Related To Chip
+                  if (widget.filter.relatedTo != null &&
+                      widget.filter.relatedTo!.isNotEmpty &&
+                      widget.filter.relatedTo != 'None' &&
+                      widget.filter.relatedTo != 'All')
+                    _buildActiveChip(
+                      label: widget.filter.relatedToName != null &&
+                              widget.filter.relatedToName!.isNotEmpty
+                          ? '${widget.filter.relatedTo}: ${widget.filter.relatedToName}'
+                          : 'Related: ${widget.filter.relatedTo}',
+                      onRemove: () {
+                        widget.onApplyFilter(
+                          widget.filter.copyWith(clearRelatedTo: true),
+                        );
+                      },
+                    ),
+
+                  // 6. Clear All
+                  TextButton(
+                    onPressed: widget.onResetFilter,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Clear all',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFDC2626),
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-          );
-        },
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActiveChip({
+    required String label,
+    required VoidCallback onRemove,
+    Color? color,
+  }) {
+    final chipColor = color ?? const Color(0xFF2563EB);
+
+    return Container(
+      margin: const EdgeInsets.only(right: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+      decoration: BoxDecoration(
+        color: chipColor.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: chipColor.withValues(alpha: 0.25),
+          width: 1,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: chipColor,
+            ),
+          ),
+          const SizedBox(width: 4),
+          InkWell(
+            onTap: onRemove,
+            child: Icon(
+              Icons.close_rounded,
+              size: 13,
+              color: chipColor,
+            ),
+          ),
+        ],
       ),
     );
   }

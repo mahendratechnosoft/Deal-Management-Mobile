@@ -22,6 +22,8 @@ class ApiConstants {
   static String get proformaUrl => "${RoleResolver.rolePath}/getProformaNumberAndId";
   static String get proposalUrl => "${RoleResolver.rolePath}/getProposalNumberAndId";
   static String get invoiceUrl =>  "${RoleResolver.rolePath}/getInvoiceNumberAndId";
+  static String get projectUrl => "${RoleResolver.rolePath}/getProjectNameAndId";
+  static String get ticketUrl => "${RoleResolver.rolePath}/getTicketForDropdown";
   static String get addCommentUrl =>  "${RoleResolver.rolePath}/addCommentOnTask";
   static String get getCommentUrl =>  "${RoleResolver.rolePath}/getAllCommentsByTaskId";
   static String get addDocUrl =>  "${RoleResolver.rolePath}/addTaskAttachement";

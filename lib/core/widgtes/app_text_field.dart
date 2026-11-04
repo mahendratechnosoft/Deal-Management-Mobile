@@ -176,7 +176,7 @@ class _AppTextFieldState extends State<AppTextField> {
               fontWeight: FontWeight.w500,
             ),
             contentPadding: EdgeInsets.symmetric(
-              vertical: Responsive.h(14),
+              vertical: Responsive.h(10),
               horizontal: Responsive.w(12),
             ),
             prefixIcon: widget.prefixIcon,

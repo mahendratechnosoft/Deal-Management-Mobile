@@ -24,12 +24,21 @@ class TaskApiService {
         'assignEmployeeIds': assignEmployeeIds ?? [],
         'followerId': followerId ?? [],
         'relatedToId': relatedToId ?? [],
-        'relatedTo': relatedTo,
+        'relatedTo': (relatedTo != null &&
+                relatedTo.isNotEmpty &&
+                relatedTo != 'None' &&
+                relatedTo != 'All')
+            ? relatedTo.toLowerCase()
+            : null,
         'milestoneIds': milestoneIds ?? [],
       },
       queryParameters: {
-        if (status != null) 'status': status,
-        if (listType != null) 'listType': listType,
+        if (status != null && status != 'All' && status.isNotEmpty)
+          'status': status,
+        if (listType != null &&
+            listType.toLowerCase() != 'all' &&
+            listType.isNotEmpty)
+          'listType': listType.toUpperCase(),
         if (search != null && search.isNotEmpty) 'search': search,
       },
     );
@@ -42,5 +51,37 @@ class TaskApiService {
         responseType: ResponseType.plain,
       ),
     );
+  }
+
+  Future<Response> fetchEmployees() {
+    return dio.get(ApiConstants.assignUrl);
+  }
+
+  Future<Response> fetchLeads() {
+    return dio.get(ApiConstants.leadUrl);
+  }
+
+  Future<Response> fetchCustomers() {
+    return dio.get(ApiConstants.customerUrl);
+  }
+
+  Future<Response> fetchProposals() {
+    return dio.get(ApiConstants.proposalUrl);
+  }
+
+  Future<Response> fetchProformas() {
+    return dio.get(ApiConstants.proformaUrl);
+  }
+
+  Future<Response> fetchInvoices() {
+    return dio.get(ApiConstants.invoiceUrl);
+  }
+
+  Future<Response> fetchProjects() {
+    return dio.get(ApiConstants.projectUrl);
+  }
+
+  Future<Response> fetchTickets() {
+    return dio.get(ApiConstants.ticketUrl);
   }
 }

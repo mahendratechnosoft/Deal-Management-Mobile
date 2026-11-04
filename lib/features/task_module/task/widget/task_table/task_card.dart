@@ -78,7 +78,7 @@ class TaskCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: Padding(
-            padding: EdgeInsets.all(isTablet ? 18 : 14),
+            padding: EdgeInsets.all(isTablet ? 16 : 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -93,7 +93,7 @@ class TaskCard extends StatelessWidget {
                         _getInitials(title),
                         style: TextStyle(
                           fontSize: 13,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.bold,
                           color: statusColor,
                         ),
                       ),
@@ -109,7 +109,7 @@ class TaskCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 15,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               color: Color(0xFF0F172A),
                               letterSpacing: -0.2,
                               height: 1.25,
@@ -288,7 +288,7 @@ class _StatusChip extends StatelessWidget {
             getTaskStatusLabel(status),
             style: TextStyle(
               fontSize: 11,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: color,
             ),
           ),

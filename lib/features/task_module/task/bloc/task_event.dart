@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'task_state.dart';
 
 abstract class TaskEvent extends Equatable {
   const TaskEvent();
@@ -43,6 +44,22 @@ class UpdatePriority extends TaskEvent {
   @override
   List<Object?> get props => [value];
 }
+
+/// APPLY FILTER (from Bottom Sheet)
+class ApplyTaskFilter extends TaskEvent {
+  final TaskFilter filter;
+  const ApplyTaskFilter(this.filter);
+
+  @override
+  List<Object?> get props => [filter];
+}
+
+/// RESET FILTER
+class ResetTaskFilter extends TaskEvent {
+  const ResetTaskFilter();
+}
+
+/// DELETE TASK
 class DeleteTaskEvent extends TaskEvent {
   final String taskId;
   const DeleteTaskEvent({required this.taskId});
@@ -50,4 +67,3 @@ class DeleteTaskEvent extends TaskEvent {
   @override
   List<Object?> get props => [taskId];
 }
-

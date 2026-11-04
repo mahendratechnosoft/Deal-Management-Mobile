@@ -16,32 +16,94 @@ class TaskListLoading extends TaskListState {
   const TaskListLoading();
 }
 
-/// FILTER MODEL
+/// 🔍 Centralized Filter Model
 class TaskFilter extends Equatable {
   final String search;
   final String status;
   final String priority;
+  final String listType; // 'all', 'assigned', 'own', 'follower'
+  final String? assignEmployeeId;
+  final String? assignEmployeeName;
+  final String? relatedTo; // 'None', 'Lead', 'Customer', 'Proposal', 'Proforma', 'Invoice', 'Project', 'Ticket'
+  final String? relatedToId;
+  final String? relatedToName;
 
   const TaskFilter({
     this.search = '',
     this.status = 'All',
     this.priority = 'All',
+    this.listType = 'all',
+    this.assignEmployeeId,
+    this.assignEmployeeName,
+    this.relatedTo,
+    this.relatedToId,
+    this.relatedToName,
   });
+
+  int get activeFilterCount {
+    int count = 0;
+    if (status != 'All' && status.isNotEmpty) count++;
+    if (priority != 'All' && priority.isNotEmpty) count++;
+    if (listType.toLowerCase() != 'all' && listType.isNotEmpty) count++;
+    if (assignEmployeeId != null && assignEmployeeId!.isNotEmpty) count++;
+    if (relatedTo != null &&
+        relatedTo!.isNotEmpty &&
+        relatedTo != 'None' &&
+        relatedTo != 'All') {
+      count++;
+    }
+    if (relatedToId != null && relatedToId!.isNotEmpty) count++;
+    return count;
+  }
+
+  bool get hasActiveFilters => activeFilterCount > 0;
 
   TaskFilter copyWith({
     String? search,
     String? status,
     String? priority,
+    String? listType,
+    String? assignEmployeeId,
+    String? assignEmployeeName,
+    String? relatedTo,
+    String? relatedToId,
+    String? relatedToName,
+    bool clearAssignee = false,
+    bool clearRelatedTo = false,
+    bool clearRelatedRecord = false,
   }) {
     return TaskFilter(
       search: search ?? this.search,
       status: status ?? this.status,
       priority: priority ?? this.priority,
+      listType: listType ?? this.listType,
+      assignEmployeeId:
+          clearAssignee ? null : (assignEmployeeId ?? this.assignEmployeeId),
+      assignEmployeeName:
+          clearAssignee ? null : (assignEmployeeName ?? this.assignEmployeeName),
+      relatedTo:
+          clearRelatedTo ? null : (relatedTo ?? this.relatedTo),
+      relatedToId: (clearRelatedTo || clearRelatedRecord)
+          ? null
+          : (relatedToId ?? this.relatedToId),
+      relatedToName: (clearRelatedTo || clearRelatedRecord)
+          ? null
+          : (relatedToName ?? this.relatedToName),
     );
   }
 
   @override
-  List<Object?> get props => [search, status, priority];
+  List<Object?> get props => [
+        search,
+        status,
+        priority,
+        listType,
+        assignEmployeeId,
+        assignEmployeeName,
+        relatedTo,
+        relatedToId,
+        relatedToName,
+      ];
 }
 
 /// SUCCESS WITH PAGINATION
@@ -64,13 +126,40 @@ class TaskListSuccess extends TaskListState {
       final titleMatch = query.isEmpty ||
           task.subject.toLowerCase().contains(query) ||
           task.relatedToName.toLowerCase().contains(query) ||
-          task.assignedEmployees.any((a) => a.name.toLowerCase().contains(query));
-      final statusMatch =
-          filter.status == 'All' || task.status == filter.status;
-      final priorityMatch =
-          filter.priority == 'All' ||
+          task.assignedEmployees
+              .any((a) => a.name.toLowerCase().contains(query));
+
+      final statusMatch = filter.status == 'All' ||
+          task.status == filter.status ||
+          task.status.toUpperCase() == filter.status.toUpperCase();
+
+      final priorityMatch = filter.priority == 'All' ||
           task.priority.toLowerCase() == filter.priority.toLowerCase();
-      return titleMatch && statusMatch && priorityMatch;
+
+      final relatedToMatch = filter.relatedTo == null ||
+          filter.relatedTo!.isEmpty ||
+          filter.relatedTo == 'None' ||
+          filter.relatedTo == 'All' ||
+          (task.relatedTo != null &&
+              task.relatedTo!.toLowerCase() ==
+                  filter.relatedTo!.toLowerCase());
+
+      final relatedToIdMatch = filter.relatedToId == null ||
+          filter.relatedToId!.isEmpty ||
+          task.relatedToId == filter.relatedToId;
+
+      final assigneeMatch = filter.assignEmployeeId == null ||
+          filter.assignEmployeeId!.isEmpty ||
+          task.assignedEmployees.any((a) =>
+              a.employeeId.toLowerCase() ==
+              filter.assignEmployeeId!.toLowerCase());
+
+      return titleMatch &&
+          statusMatch &&
+          priorityMatch &&
+          relatedToMatch &&
+          relatedToIdMatch &&
+          assigneeMatch;
     }).toList();
   }
 

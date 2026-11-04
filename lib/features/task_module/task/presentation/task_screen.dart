@@ -177,15 +177,15 @@ class _TaskScreenState extends State<TaskScreen> {
             BlocBuilder<TaskBloc, TaskListState>(
               builder: (context, state) {
                 if (state is TaskListSuccess) {
+                  final taskBloc = context.read<TaskBloc>();
                   return TaskFilterBar(
                     filter: state.filter,
                     state: state,
-                    onSearch: (v) =>
-                        context.read<TaskBloc>().add(UpdateSearch(v)),
-                    onStatus: (v) =>
-                        context.read<TaskBloc>().add(UpdateStatus(v)),
-                    onPriority: (v) =>
-                        context.read<TaskBloc>().add(UpdatePriority(v)),
+                    repository: taskBloc.repository,
+                    onSearch: (v) => taskBloc.add(UpdateSearch(v)),
+                    onApplyFilter: (f) => taskBloc.add(ApplyTaskFilter(f)),
+                    onResetFilter: () =>
+                        taskBloc.add(const ResetTaskFilter()),
                   );
                 }
                 return const SizedBox.shrink();
@@ -302,9 +302,8 @@ class _TaskScreenState extends State<TaskScreen> {
   }
 
   Widget _buildEmptyState(BuildContext context, TaskListSuccess state) {
-    final hasActiveFilter = state.filter.search.isNotEmpty ||
-        state.filter.status != 'All' ||
-        state.filter.priority != 'All';
+    final hasActiveFilter =
+        state.filter.search.isNotEmpty || state.filter.hasActiveFilters;
 
     return Center(
       child: Padding(
@@ -351,9 +350,7 @@ class _TaskScreenState extends State<TaskScreen> {
               const SizedBox(height: 18),
               OutlinedButton.icon(
                 onPressed: () {
-                  context.read<TaskBloc>().add(const UpdateSearch(''));
-                  context.read<TaskBloc>().add(const UpdateStatus('All'));
-                  context.read<TaskBloc>().add(const UpdatePriority('All'));
+                  context.read<TaskBloc>().add(const ResetTaskFilter());
                 },
                 icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
                 label: const Text('Reset Filters'),

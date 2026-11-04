@@ -110,7 +110,7 @@ class CustomDropdown<T> extends StatelessWidget {
                   color: AppColors.textSecondary,
                 ),
               ),
-              onChanged: enabled ? onChanged : null, // This accepts null now
+              onChanged: enabled ? onChanged : null,
               items: items.map((item) {
                 return DropdownMenuItem<T>(
                   value: item,
@@ -151,7 +151,7 @@ class CustomDropdown<T> extends StatelessWidget {
 class DropdownItem {
   final String id;
   final String name;
-  final String? displayName; // Optional: for showing selected status
+  final String? displayName;
   final bool isSelected;
 
   const DropdownItem({
@@ -160,4 +160,17 @@ class DropdownItem {
     this.displayName,
     this.isSelected = false,
   });
+
+  @override
+  String toString() => name;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DropdownItem &&
+          runtimeType == other.runtimeType &&
+          id == other.id;
+
+  @override
+  int get hashCode => id.hashCode;
 }

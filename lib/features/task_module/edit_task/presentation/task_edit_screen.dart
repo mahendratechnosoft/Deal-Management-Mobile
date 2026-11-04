@@ -1,3 +1,4 @@
+import 'package:dropdown_flutter/custom_dropdown.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +8,7 @@ import 'package:xpertbiz/core/widgtes/app_drop_down.dart';
 import 'package:xpertbiz/core/widgtes/app_snackbar.dart';
 import 'package:xpertbiz/core/widgtes/app_text_field.dart';
 import 'package:xpertbiz/core/widgtes/custom_date_picker.dart';
-import 'package:xpertbiz/core/widgtes/custom_dropdown.dart';
+import 'package:xpertbiz/core/widgtes/custom_dropdown.dart' show DropdownItem;
 import 'package:xpertbiz/core/widgtes/skeleton_widget.dart';
 import 'package:xpertbiz/features/auth/data/locale_data/hive_service.dart';
 import 'package:xpertbiz/features/task_module/create_task/bloc/create_task_bloc.dart';
@@ -33,6 +34,59 @@ class _EditTaskState extends State<EditTask> {
   final hourlyRateController = TextEditingController();
   final estimateHoursController = TextEditingController();
   final descriptionController = TextEditingController();
+
+  CustomDropdownDecoration _dropdownDecoration({bool hasError = false}) {
+    return CustomDropdownDecoration(
+      closedFillColor: Colors.white,
+      closedBorder: Border.all(
+        color: hasError ? const Color(0xFFEF4444) : const Color(0xFFCBD5E1),
+        width: 1.1,
+      ),
+      closedBorderRadius: BorderRadius.circular(10),
+      hintStyle: const TextStyle(
+        color: Color(0xFF94A3B8),
+        fontSize: 13,
+        fontWeight: FontWeight.w400,
+      ),
+      headerStyle: const TextStyle(
+        color: Color(0xFF0F172A),
+        fontSize: 13.5,
+        fontWeight: FontWeight.w500,
+      ),
+      listItemStyle: const TextStyle(
+        color: Color(0xFF1E293B),
+        fontSize: 13.5,
+        fontWeight: FontWeight.w500,
+      ),
+    );
+  }
+
+  Widget _buildFieldLabel(String label, {bool isRequired = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 2, bottom: 6),
+      child: RichText(
+        text: TextSpan(
+          text: label,
+          style: const TextStyle(
+            fontSize: 12,
+            color: Color(0xFF334155),
+            fontWeight: FontWeight.w600,
+          ),
+          children: isRequired
+              ? [
+                  const TextSpan(
+                    text: ' *',
+                    style: TextStyle(
+                      color: Color(0xFFEF4444),
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ]
+              : [],
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -235,28 +289,35 @@ class _EditTaskState extends State<EditTask> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: CustomDropdown<String>(
-                        showLabel: true,
-                        labelText: 'Priority',
-                        items: const [
-                          'Non selected',
-                          'Low',
-                          'Medium',
-                          'High',
-                          'Urgent',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildFieldLabel('Priority'),
+                          DropdownFlutter<String>(
+                            key: ValueKey('edit_priority_${state.priority}'),
+                            enabled: isEdit,
+                            initialItem: state.priority.isNotEmpty
+                                ? state.priority
+                                : 'Low',
+                            decoration: _dropdownDecoration(),
+                            hintText: 'Select Priority',
+                            items: const [
+                              'Low',
+                              'Medium',
+                              'High',
+                              'Urgent',
+                            ],
+                            onChanged: isEdit
+                                ? (value) {
+                                    if (value != null) {
+                                      context
+                                          .read<CreateTaskBloc>()
+                                          .add(PriorityChange(value));
+                                    }
+                                  }
+                                : null,
+                          ),
                         ],
-                        value: state.priority,
-                        onChanged: isEdit
-                            ? (value) {
-                                if (value != null) {
-                                  context
-                                      .read<CreateTaskBloc>()
-                                      .add(PriorityChange(value));
-                                }
-                              }
-                            : null,
-                        itemLabel: (item) => item,
-                        enabled: isEdit,
                       ),
                     ),
                   ],
@@ -348,9 +409,15 @@ class _EditTaskState extends State<EditTask> {
               title: 'Association & Team',
               subtitle: 'Related record and responsible team members',
               children: [
-                CustomDropdown<String>(
-                  showLabel: true,
-                  labelText: 'Related To',
+                _buildFieldLabel('Related To'),
+                DropdownFlutter<String>(
+                  key: ValueKey('edit_related_to_${state.relatedTo}'),
+                  enabled: isEdit,
+                  initialItem: state.relatedTo.isNotEmpty
+                      ? state.relatedTo
+                      : 'Non selected',
+                  decoration: _dropdownDecoration(),
+                  hintText: 'Select Related To',
                   items: const [
                     'Non selected',
                     'Lead',
@@ -359,7 +426,6 @@ class _EditTaskState extends State<EditTask> {
                     'Proforma',
                     'Invoice',
                   ],
-                  value: state.relatedTo,
                   onChanged: isEdit
                       ? (value) {
                           if (value != null) {
@@ -372,18 +438,21 @@ class _EditTaskState extends State<EditTask> {
                           }
                         }
                       : null,
-                  itemLabel: (item) => item,
                 ),
                 if (state.relatedTo != 'Non selected') ...[
                   const SizedBox(height: 16),
-                  CustomDropdown<DropdownItem>(
-                    showLabel: true,
-                    labelText: 'Select ${state.relatedTo}',
-                    items: relatedItems,
-                    value: relatedItems.firstWhere(
+                  _buildFieldLabel('Select ${state.relatedTo}'),
+                  DropdownFlutter<DropdownItem>(
+                    key: ValueKey(
+                        'edit_record_${state.assignee}_${relatedItems.length}'),
+                    enabled: isEdit,
+                    initialItem: relatedItems.firstWhere(
                       (item) => item.id == state.assignee,
                       orElse: () => relatedItems.first,
                     ),
+                    decoration: _dropdownDecoration(),
+                    hintText: 'Select ${state.relatedTo}',
+                    items: relatedItems,
                     onChanged: isEdit
                         ? (value) {
                             if (value != null) {
@@ -393,21 +462,23 @@ class _EditTaskState extends State<EditTask> {
                             }
                           }
                         : null,
-                    itemLabel: (item) => item.name,
-                    enabled: isEdit,
                   ),
                 ],
                 const SizedBox(height: 16),
-                CustomDropdown<DropdownItem>(
-                  showLabel: true,
-                  labelText: 'Assignee',
-                  items: assigneList,
-                  value: state.assignIdValue.isEmpty
+                _buildFieldLabel('Assignee'),
+                DropdownFlutter<DropdownItem>(
+                  key: ValueKey(
+                      'edit_assignee_${state.assignIdValue}_${assigneList.length}'),
+                  enabled: isEdit,
+                  initialItem: state.assignIdValue.isEmpty
                       ? assigneList.first
                       : assigneList.firstWhere(
                           (e) => e.id == state.assignIdValue,
                           orElse: () => assigneList.first,
                         ),
+                  decoration: _dropdownDecoration(),
+                  hintText: 'Select Assignee',
+                  items: assigneList,
                   onChanged: isEdit
                       ? (value) {
                           if (value == null) return;
@@ -419,20 +490,22 @@ class _EditTaskState extends State<EditTask> {
                               );
                         }
                       : null,
-                  itemLabel: (item) => item.name,
-                  enabled: isEdit,
                 ),
                 const SizedBox(height: 16),
-                CustomDropdown<DropdownItem>(
-                  showLabel: true,
-                  labelText: 'Follower',
-                  items: followerList,
-                  value: state.followerId.isEmpty
+                _buildFieldLabel('Follower'),
+                DropdownFlutter<DropdownItem>(
+                  key: ValueKey(
+                      'edit_follower_${state.followerId}_${followerList.length}'),
+                  enabled: isEdit,
+                  initialItem: state.followerId.isEmpty
                       ? followerList.first
                       : followerList.firstWhere(
                           (e) => e.id == state.followerId,
                           orElse: () => followerList.first,
                         ),
+                  decoration: _dropdownDecoration(),
+                  hintText: 'Select Follower',
+                  items: followerList,
                   onChanged: isEdit
                       ? (value) {
                           if (value == null) return;
@@ -441,8 +514,6 @@ class _EditTaskState extends State<EditTask> {
                               );
                         }
                       : null,
-                  itemLabel: (item) => item.name,
-                  enabled: isEdit,
                 ),
               ],
             ),
