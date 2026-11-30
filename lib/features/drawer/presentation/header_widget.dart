@@ -7,8 +7,6 @@ import 'package:xpertbiz/core/utils/responsive.dart';
 import 'package:xpertbiz/features/auth/bloc/user_role.dart';
 import 'package:xpertbiz/features/auth/data/locale_data/hive_service.dart';
 import 'package:xpertbiz/features/auth/data/locale_data/login_response.dart';
-import 'package:xpertbiz/features/timesheet/bloc/timesheet_bloc.dart';
-import 'package:xpertbiz/features/timesheet/bloc/timesheet_event.dart';
 import 'package:xpertbiz/features/timesheet/checInUser_bloc/bloc.dart';
 import 'package:xpertbiz/features/timesheet/checInUser_bloc/event.dart';
 import 'package:xpertbiz/features/timesheet/checInUser_bloc/state.dart';
@@ -188,23 +186,18 @@ class _DrawerHeaderWidgetState extends State<DrawerHeaderWidget> {
                       }
                     },
                     builder: (context, state) {
+                      final CheckInLoaded? loadedState = state is CheckInLoaded
+                          ? state
+                          : state is CheckInLoading
+                              ? state.previousState
+                              : state is CheckInError
+                                  ? state.previousState
+                                  : null;
                       final bool isLoading = state is CheckInLoading;
-                      final bool isCheckedIn =
-                          state is CheckInLoaded && state.isCheckedIn;
-
-                      int startTs = 0;
-                      if (state is CheckInLoaded) {
-                        startTs = state.startTimestamp;
-                        if (startTs == 0 &&
-                            state.checkInStatus.dates.isNotEmpty &&
-                            state.checkInStatus.dates.first.records.isNotEmpty) {
-                          final records =
-                              state.checkInStatus.dates.first.records;
-                          if (records.any((r) => r.status)) {
-                            startTs = records.lastWhere((r) => r.status).timeStamp;
-                          }
-                        }
-                      }
+                      final bool isCheckedIn = loadedState?.isCheckedIn ?? false;
+                      final int startTs = loadedState?.startTimestamp ?? 0;
+                      final int accumulatedMs =
+                          loadedState?.accumulatedDurationMs ?? 0;
 
                       return Row(
                         children: [
@@ -212,15 +205,18 @@ class _DrawerHeaderWidgetState extends State<DrawerHeaderWidget> {
                             child: StreamBuilder<int>(
                               stream: isCheckedIn ? _timerStream() : null,
                               builder: (context, snap) {
-                                Duration elapsed = Duration.zero;
+                                int totalMs = accumulatedMs;
                                 if (isCheckedIn && startTs > 0) {
                                   final nowTs = snap.data ??
                                       DateTime.now().millisecondsSinceEpoch;
                                   final diff = nowTs - startTs;
                                   if (diff > 0) {
-                                    elapsed = Duration(milliseconds: diff);
+                                    totalMs += diff;
                                   }
                                 }
+                                final Duration elapsed =
+                                    Duration(milliseconds: totalMs);
+                                final bool hasWorkedToday = totalMs > 0;
 
                                 return Row(
                                   children: [
@@ -231,7 +227,9 @@ class _DrawerHeaderWidgetState extends State<DrawerHeaderWidget> {
                                         shape: BoxShape.circle,
                                         color: isCheckedIn
                                             ? const Color(0xFF22C55E)
-                                            : const Color(0xFF64748B),
+                                            : (hasWorkedToday
+                                                ? const Color(0xFFF59E0B)
+                                                : const Color(0xFF64748B)),
                                       ),
                                     ),
                                     SizedBox(width: Responsive.h(7)),
@@ -242,28 +240,34 @@ class _DrawerHeaderWidgetState extends State<DrawerHeaderWidget> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Text(
-                                            isCheckedIn
+                                            isCheckedIn || hasWorkedToday
                                                 ? _format(elapsed)
                                                 : "Not In",
                                             style: TextStyle(
                                               fontSize: Responsive.h(12.5),
                                               fontWeight: FontWeight.w600,
-                                              color: isCheckedIn
+                                              color: isCheckedIn || hasWorkedToday
                                                   ? Colors.white
                                                   : const Color(0xFF94A3B8),
                                               letterSpacing:
-                                                  isCheckedIn ? 0.3 : 0,
+                                                  isCheckedIn || hasWorkedToday
+                                                      ? 0.3
+                                                      : 0,
                                             ),
                                           ),
                                           Text(
                                             isCheckedIn
                                                 ? "Active Session"
-                                                : "Attendance",
+                                                : (hasWorkedToday
+                                                    ? "Paused Today"
+                                                    : "Attendance"),
                                             style: TextStyle(
                                               fontSize: Responsive.h(9.5),
                                               color: isCheckedIn
                                                   ? const Color(0xFF4ADE80)
-                                                  : const Color(0xFF64748B),
+                                                  : (hasWorkedToday
+                                                      ? const Color(0xFFFBBF24)
+                                                      : const Color(0xFF64748B)),
                                               fontWeight: FontWeight.w500,
                                             ),
                                           ),

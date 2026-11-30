@@ -443,10 +443,17 @@ class _MonthlyTimesheetScreenState extends State<MonthlyTimesheetScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: BlocBuilder<CheckInBloc, CheckInUserState>(
                 builder: (context, checkInState) {
-                  final bool isInitialLoading =
-                      checkInState is CheckInInitial || checkInState is CheckInLoading;
-                  final bool isCheckedIn =
-                      checkInState is CheckInLoaded && checkInState.isCheckedIn;
+                  final CheckInLoaded? loadedCheckIn =
+                      checkInState is CheckInLoaded
+                          ? checkInState
+                          : checkInState is CheckInLoading
+                              ? checkInState.previousState
+                              : checkInState is CheckInError
+                                  ? checkInState.previousState
+                                  : null;
+                  final bool isInitialLoading = checkInState is CheckInInitial ||
+                      (checkInState is CheckInLoading && loadedCheckIn == null);
+                  final bool isCheckedIn = loadedCheckIn?.isCheckedIn ?? false;
 
                   return Row(
                     children: [
@@ -882,7 +889,8 @@ class _MonthlyTimesheetScreenState extends State<MonthlyTimesheetScreen> {
                 .toUpperCase()
             : '?';
 
-        // Extract punch in & out strings
+        // Extract punch in & out strings and sessions
+        final sessions = _groupRecordsIntoSessions(cellData.records);
         String inTimeStr = '-';
         String outTimeStr = '-';
         if (cellData.records.isNotEmpty) {
@@ -893,7 +901,11 @@ class _MonthlyTimesheetScreenState extends State<MonthlyTimesheetScreen> {
               DateTime.fromMillisecondsSinceEpoch(inPunches.first.timeStamp),
             );
           }
-          if (outPunches.isNotEmpty) {
+          final bool hasOpenSession =
+              sessions.isNotEmpty && sessions.last.checkOut == null;
+          if (hasOpenSession) {
+            outTimeStr = 'Active';
+          } else if (outPunches.isNotEmpty) {
             outTimeStr = DateFormat('hh:mm a').format(
               DateTime.fromMillisecondsSinceEpoch(outPunches.last.timeStamp),
             );
@@ -981,13 +993,52 @@ class _MonthlyTimesheetScreenState extends State<MonthlyTimesheetScreen> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: outTimeStr != '-'
-                                    ? const Color(0xFF991B1B)
-                                    : const Color(0xFF64748B),
+                                color: outTimeStr == 'Active'
+                                    ? const Color(0xFF16A34A)
+                                    : (outTimeStr != '-'
+                                        ? const Color(0xFF991B1B)
+                                        : const Color(0xFF64748B)),
                               ),
                             ),
                           ],
                         ),
+                        if (sessions.length > 1) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: sessions.map((s) {
+                              final inStr = s.checkIn != null
+                                  ? DateFormat('hh:mm a').format(
+                                      DateTime.fromMillisecondsSinceEpoch(
+                                          s.checkIn!.timeStamp))
+                                  : '--';
+                              final outStr = s.checkOut != null
+                                  ? DateFormat('hh:mm a').format(
+                                      DateTime.fromMillisecondsSinceEpoch(
+                                          s.checkOut!.timeStamp))
+                                  : 'Active';
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                      color: const Color(0xFFE2E8F0)),
+                                ),
+                                child: Text(
+                                  '#${s.sessionIndex} $inStr - $outStr',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF475569),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -1371,8 +1422,19 @@ class _MonthlyTimesheetScreenState extends State<MonthlyTimesheetScreen> {
     final bool isWeekend = isCalWeekend ||
         (calEntry == null && date.weekday == DateTime.sunday);
 
-    final empAttendance = monthlyAttendance?.data[employee.name];
-    final records = empAttendance?[dateKey] ?? [];
+    Map<String, List<Attendance>>? empAttendance =
+        monthlyAttendance?.data[employee.name];
+    if (empAttendance == null && monthlyAttendance != null) {
+      final normalizedName = employee.name.trim().toLowerCase();
+      for (final entry in monthlyAttendance.data.entries) {
+        if (entry.key.trim().toLowerCase() == normalizedName) {
+          empAttendance = entry.value;
+          break;
+        }
+      }
+    }
+    final records = List<Attendance>.from(empAttendance?[dateKey] ?? const [])
+      ..sort((a, b) => a.timeStamp.compareTo(b.timeStamp));
 
     Duration total = Duration.zero;
     DateTime? lastIn;
@@ -1382,13 +1444,19 @@ class _MonthlyTimesheetScreenState extends State<MonthlyTimesheetScreen> {
       if (r.status) {
         lastIn = t;
       } else if (lastIn != null) {
-        total += t.difference(lastIn);
+        final diff = t.difference(lastIn);
+        if (!diff.isNegative) {
+          total += diff;
+        }
         lastIn = null;
       }
     }
 
     if (isToday && lastIn != null) {
-      total += DateTime.now().difference(lastIn);
+      final activeDiff = DateTime.now().difference(lastIn);
+      if (!activeDiff.isNegative) {
+        total += activeDiff;
+      }
     }
 
     if (isWeekend) {
@@ -1505,7 +1573,7 @@ class _MonthlyTimesheetScreenState extends State<MonthlyTimesheetScreen> {
       final prev = deduplicated.last;
       final bool sameId =
           r.attendanceId.isNotEmpty && r.attendanceId == prev.attendanceId;
-      final bool sameTimestamp = r.timeStamp == prev.timeStamp;
+      final bool sameTimestamp = r.timeStamp > 0 && r.timeStamp == prev.timeStamp;
       final bool rapidDuplicate = r.status == prev.status &&
           (r.timeStamp - prev.timeStamp).abs() <= 120000;
 
@@ -1780,6 +1848,10 @@ class _MonthlyTimesheetScreenState extends State<MonthlyTimesheetScreen> {
                             records: data.records,
                             onSuccess: () {
                               Navigator.pop(bottomSheetCtx);
+                              if (data.isToday &&
+                                  employee.employeeId == myEmpId) {
+                                _loadCheckInStatus();
+                              }
                               _loadData();
                             },
                           );
@@ -1867,6 +1939,10 @@ class _MonthlyTimesheetScreenState extends State<MonthlyTimesheetScreen> {
                               allowDelete: allowDelete,
                               onRefresh: () {
                                 Navigator.pop(bottomSheetCtx);
+                                if (data.isToday &&
+                                    employee.employeeId == myEmpId) {
+                                  _loadCheckInStatus();
+                                }
                                 _loadData();
                               },
                             );

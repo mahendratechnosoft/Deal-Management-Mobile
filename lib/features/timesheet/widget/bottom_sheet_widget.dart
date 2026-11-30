@@ -15,13 +15,26 @@ void showDayDetails(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
     builder: (_) {
-      final checkIns = records.where((e) => e.status).toList();
-      final checkOuts = records.where((e) => !e.status).toList();
+      final sortedRecords = List<Attendance>.from(records)
+        ..sort((a, b) => a.timeStamp.compareTo(b.timeStamp));
+      final checkIns = sortedRecords.where((e) => e.status).toList();
+      final checkOuts = sortedRecords.where((e) => !e.status).toList();
 
-      final hasOpenSession = checkIns.length > checkOuts.length; // 🔥 key logic
+      int completedMs = 0;
+      int? openStartTs;
+      for (final r in sortedRecords) {
+        if (r.status) {
+          openStartTs = r.timeStamp;
+        } else if (openStartTs != null && r.timeStamp >= openStartTs) {
+          completedMs += (r.timeStamp - openStartTs);
+          openStartTs = null;
+        }
+      }
+
+      final hasOpenSession = openStartTs != null;
 
       final DateTime? startTime = checkIns.isNotEmpty
-          ? DateTime.fromMillisecondsSinceEpoch(checkIns.last.timeStamp)
+          ? DateTime.fromMillisecondsSinceEpoch(checkIns.first.timeStamp)
           : null;
 
       final DateTime? endTime = !hasOpenSession && checkOuts.isNotEmpty
@@ -90,26 +103,21 @@ void showDayDetails(
                           Colors.red,
                         ),
 
-                      // ✅ IF STILL WORKING → SHOW LIVE DURATION
-                      if (hasOpenSession && startTime != null)
+                      // ✅ IF STILL WORKING → SHOW LIVE TOTAL DURATION (INCLUDING PREVIOUS SESSIONS)
+                      if (hasOpenSession && openStartTs != null)
                         StreamBuilder<int>(
                           stream: Stream.periodic(
                             const Duration(seconds: 1),
                             (_) => DateTime.now().millisecondsSinceEpoch,
                           ),
                           builder: (_, snap) {
-                            if (!snap.hasData) {
-                              return _summaryItem(
-                                'Duration',
-                                '--',
-                                Icons.timer,
-                                Colors.blue,
-                              );
-                            }
-
+                            final nowTs = snap.data ??
+                                DateTime.now().millisecondsSinceEpoch;
+                            final activeMs = nowTs > openStartTs!
+                                ? nowTs - openStartTs!
+                                : 0;
                             final duration = Duration(
-                              milliseconds:
-                                  snap.data! - startTime.millisecondsSinceEpoch,
+                              milliseconds: completedMs + activeMs,
                             );
 
                             return _summaryItem(
@@ -119,6 +127,13 @@ void showDayDetails(
                               Colors.blue,
                             );
                           },
+                        )
+                      else if (completedMs > 0)
+                        _summaryItem(
+                          'Duration',
+                          _formatDuration(Duration(milliseconds: completedMs)),
+                          Icons.timer,
+                          Colors.blue,
                         ),
                     ],
                   ),
@@ -139,11 +154,11 @@ void showDayDetails(
                 Expanded(
                   child: ListView.separated(
                     controller: controller,
-                    itemCount: records.length,
+                    itemCount: sortedRecords.length,
                     separatorBuilder: (_, __) =>
                         Divider(color: Colors.grey.shade300),
                     itemBuilder: (_, index) {
-                      final r = records[index];
+                      final r = sortedRecords[index];
                       final time =
                           DateTime.fromMillisecondsSinceEpoch(r.timeStamp);
 

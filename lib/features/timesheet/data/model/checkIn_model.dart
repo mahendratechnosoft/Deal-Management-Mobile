@@ -24,12 +24,19 @@ class CheckInModel {
     });
 
     factory CheckInModel.fromJson(Map<String, dynamic> json) => CheckInModel(
-        attendanceId: json["attendanceId"],
-        adminId: json["adminId"],
-        employeeId: json["employeeId"],
-        timeStamp: json["timeStamp"],
-        status: json["status"],
+        attendanceId: json["attendanceId"]?.toString() ?? '',
+        adminId: json["adminId"]?.toString() ?? '',
+        employeeId: json["employeeId"]?.toString() ?? '',
+        timeStamp: _parseTimeStamp(json["timeStamp"]),
+        status: json["status"] == true,
     );
+
+    static int _parseTimeStamp(dynamic value) {
+      if (value is int) return value;
+      if (value is num) return value.toInt();
+      if (value is String) return int.tryParse(value) ?? 0;
+      return 0;
+    }
 
     Map<String, dynamic> toJson() => {
         "attendanceId": attendanceId,

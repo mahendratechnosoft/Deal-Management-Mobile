@@ -21,9 +21,16 @@ class CheckInStatusModel {
       adminId: json['adminId']?.toString() ?? '',
       employeeId: json['employeeId']?.toString() ?? '',
       employeeName: json['employeeName']?.toString() ?? '',
-      timeStamp: json['timeStamp'] is int ? json['timeStamp'] : 0,
+      timeStamp: _parseTimeStamp(json['timeStamp']),
       status: json['status'] == true,
     );
+  }
+
+  static int _parseTimeStamp(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value) ?? 0;
+    return 0;
   }
 }
 
