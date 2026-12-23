@@ -7,6 +7,7 @@ import 'package:xpertbiz/core/utils/responsive.dart';
 import 'package:xpertbiz/features/auth/bloc/user_role.dart';
 import 'package:xpertbiz/features/auth/data/locale_data/hive_service.dart';
 import 'package:xpertbiz/features/auth/data/locale_data/login_response.dart';
+import 'package:xpertbiz/features/daily_timesheet/presentation/helpers/checkout_timesheet_helper.dart';
 import 'package:xpertbiz/features/timesheet/checInUser_bloc/bloc.dart';
 import 'package:xpertbiz/features/timesheet/checInUser_bloc/event.dart';
 import 'package:xpertbiz/features/timesheet/checInUser_bloc/state.dart';
@@ -285,9 +286,16 @@ class _DrawerHeaderWidgetState extends State<DrawerHeaderWidget> {
                             onTap: isLoading
                                 ? null
                                 : () {
-                                    context
-                                        .read<CheckInBloc>()
-                                        .add(ToggleCheckIn());
+                                    handleEmployeePunchAction(
+                                      context,
+                                      isCheckedIn: isCheckedIn,
+                                      closeDrawerFirst: true,
+                                      onDirectToggle: () {
+                                        context
+                                            .read<CheckInBloc>()
+                                            .add(ToggleCheckIn());
+                                      },
+                                    );
                                   },
                             borderRadius:
                                 BorderRadius.circular(Responsive.h(8)),

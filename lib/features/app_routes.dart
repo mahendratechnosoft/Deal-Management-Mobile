@@ -177,17 +177,27 @@ class AppRouter {
       GoRoute(
         path: AppRouteName.createDailyTimesheet,
         pageBuilder: (context, state) {
-          final editingEntry = state.extra is DailyTimesheetModel
-              ? state.extra as DailyTimesheetModel
-              : null;
-          final initialDate = state.extra is DateTime
-              ? state.extra as DateTime
-              : null;
+          final extra = state.extra;
+          DailyTimesheetModel? editingEntry;
+          DateTime? initialDate;
+          bool checkoutOnSubmit = false;
+
+          if (extra is DailyTimesheetFormArgs) {
+            editingEntry = extra.editingEntry;
+            initialDate = extra.initialDate;
+            checkoutOnSubmit = extra.checkoutOnSubmit;
+          } else if (extra is DailyTimesheetModel) {
+            editingEntry = extra;
+          } else if (extra is DateTime) {
+            initialDate = extra;
+          }
+
           return AppTransition.slide(
             state: state,
             child: DailyTimesheetFormScreen(
               editingEntry: editingEntry,
               initialDate: initialDate,
+              checkoutOnSubmit: checkoutOnSubmit,
             ),
           );
         },

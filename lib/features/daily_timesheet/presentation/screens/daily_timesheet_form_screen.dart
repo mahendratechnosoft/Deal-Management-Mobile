@@ -13,15 +13,32 @@ import 'package:xpertbiz/features/daily_timesheet/bloc/daily_timesheet_bloc.dart
 import 'package:xpertbiz/features/daily_timesheet/bloc/daily_timesheet_event.dart';
 import 'package:xpertbiz/features/daily_timesheet/bloc/daily_timesheet_state.dart';
 import 'package:xpertbiz/features/daily_timesheet/data/models/daily_timesheet_model.dart';
+import 'package:xpertbiz/features/timesheet/checInUser_bloc/bloc.dart';
+import 'package:xpertbiz/features/timesheet/checInUser_bloc/event.dart';
+import 'package:xpertbiz/features/timesheet/checInUser_bloc/state.dart';
+
+class DailyTimesheetFormArgs {
+  final DailyTimesheetModel? editingEntry;
+  final DateTime? initialDate;
+  final bool checkoutOnSubmit;
+
+  const DailyTimesheetFormArgs({
+    this.editingEntry,
+    this.initialDate,
+    this.checkoutOnSubmit = false,
+  });
+}
 
 class DailyTimesheetFormScreen extends StatelessWidget {
   final DailyTimesheetModel? editingEntry;
   final DateTime? initialDate;
+  final bool checkoutOnSubmit;
 
   const DailyTimesheetFormScreen({
     super.key,
     this.editingEntry,
     this.initialDate,
+    this.checkoutOnSubmit = false,
   });
 
   @override
@@ -31,6 +48,7 @@ class DailyTimesheetFormScreen extends StatelessWidget {
       child: _DailyTimesheetFormView(
         editingEntry: editingEntry,
         initialDate: initialDate,
+        checkoutOnSubmit: checkoutOnSubmit,
       ),
     );
   }
@@ -39,10 +57,12 @@ class DailyTimesheetFormScreen extends StatelessWidget {
 class _DailyTimesheetFormView extends StatefulWidget {
   final DailyTimesheetModel? editingEntry;
   final DateTime? initialDate;
+  final bool checkoutOnSubmit;
 
   const _DailyTimesheetFormView({
     this.editingEntry,
     this.initialDate,
+    this.checkoutOnSubmit = false,
   });
 
   @override
@@ -59,7 +79,10 @@ class _DailyTimesheetFormViewState extends State<_DailyTimesheetFormView> {
   final List<String> _existingAttachments = [];
   final List<LocalAttachmentFile> _newFiles = [];
 
+  bool _isCheckingOut = false;
+
   bool get _isEdit => widget.editingEntry != null;
+  bool get _isCheckoutFlow => widget.checkoutOnSubmit && !_isEdit;
 
   @override
   void initState() {
@@ -321,49 +344,129 @@ class _DailyTimesheetFormViewState extends State<_DailyTimesheetFormView> {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
+  bool _isCurrentlyCheckedIn(CheckInUserState state) {
+    if (state is CheckInLoaded) return state.isCheckedIn;
+    if (state is CheckInLoading) return state.previousState?.isCheckedIn ?? false;
+    if (state is CheckInError) return state.previousState?.isCheckedIn ?? false;
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<DailyTimesheetBloc, DailyTimesheetState>(
-      listener: (context, state) {
-        if (state is DailyTimesheetFormSuccess) {
+    return BlocListener<CheckInBloc, CheckInUserState>(
+      listener: (context, checkInState) {
+        if (!_isCheckingOut) return;
+
+        if (checkInState is CheckInLoaded && checkInState.isFromToggle) {
+          _isCheckingOut = false;
           AppSnackBar.show(
             context,
-            message: state.message,
+            message: 'Daily timesheet submitted & checked out successfully',
             type: SnackBarType.success,
           );
           Navigator.pop(context, true);
-        } else if (state is DailyTimesheetFormError) {
+        } else if (checkInState is CheckInError) {
+          _isCheckingOut = false;
           AppSnackBar.show(
             context,
-            message: state.message,
-            type: SnackBarType.error,
+            message:
+                'Timesheet saved, but check-out failed: ${checkInState.message}',
+            type: SnackBarType.warning,
           );
+          Navigator.pop(context, true);
         }
       },
-      builder: (context, state) {
-        final isSubmitting = state is DailyTimesheetFormSubmitting;
-        final submittingText = state is DailyTimesheetFormSubmitting
-            ? state.statusText
-            : 'Saving...';
+      child: BlocConsumer<DailyTimesheetBloc, DailyTimesheetState>(
+        listener: (context, state) {
+          if (state is DailyTimesheetFormSuccess) {
+            if (_isCheckoutFlow) {
+              final checkInBloc = context.read<CheckInBloc>();
+              if (_isCurrentlyCheckedIn(checkInBloc.state)) {
+                setState(() => _isCheckingOut = true);
+                checkInBloc.add(ToggleCheckIn());
+                return;
+              }
+            }
+            AppSnackBar.show(
+              context,
+              message: state.message,
+              type: SnackBarType.success,
+            );
+            Navigator.pop(context, true);
+          } else if (state is DailyTimesheetFormError) {
+            AppSnackBar.show(
+              context,
+              message: state.message,
+              type: SnackBarType.error,
+            );
+          }
+        },
+        builder: (context, state) {
+          final isSubmitting =
+              state is DailyTimesheetFormSubmitting || _isCheckingOut;
+          final submittingText = _isCheckingOut
+              ? 'Checking out...'
+              : (state is DailyTimesheetFormSubmitting
+                  ? state.statusText
+                  : 'Saving...');
 
-        return Scaffold(
-          backgroundColor: const Color(0xFFF8FAFC),
-          appBar: CommonAppBar(
-            title: _isEdit ? 'Edit Daily Timesheet' : 'Add Daily Timesheet',
-          ),
-          body: Stack(
-            children: [
-              Form(
-                key: _formKey,
-                child: ListView(
-                  padding: EdgeInsets.fromLTRB(
-                    Responsive.h(16),
-                    Responsive.h(16),
-                    Responsive.h(16),
-                    Responsive.h(100),
-                  ),
-                  children: [
-                    // 1. Date selector card
+          return Scaffold(
+            backgroundColor: const Color(0xFFF8FAFC),
+            appBar: CommonAppBar(
+              title: _isEdit
+                  ? 'Edit Daily Timesheet'
+                  : (_isCheckoutFlow
+                      ? 'Timesheet & Check Out'
+                      : 'Add Daily Timesheet'),
+            ),
+            body: Stack(
+              children: [
+                Form(
+                  key: _formKey,
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      Responsive.h(16),
+                      Responsive.h(16),
+                      Responsive.h(16),
+                      Responsive.h(100),
+                    ),
+                    children: [
+                      if (_isCheckoutFlow) ...[
+                        Container(
+                          margin: EdgeInsets.only(bottom: Responsive.h(14)),
+                          padding: EdgeInsets.all(Responsive.h(12)),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF7ED),
+                            borderRadius:
+                                BorderRadius.circular(Responsive.h(12)),
+                            border: Border.all(
+                              color: const Color(0xFFFED7AA),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.logout_rounded,
+                                size: Responsive.h(18),
+                                color: const Color(0xFFC2410C),
+                              ),
+                              SizedBox(width: Responsive.h(10)),
+                              Expanded(
+                                child: Text(
+                                  'Fill in your daily timesheet to submit and complete check-out.',
+                                  style: TextStyle(
+                                    fontSize: Responsive.h(12),
+                                    fontWeight: FontWeight.w500,
+                                    color: const Color(0xFF9A3412),
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      // 1. Date selector card
                     _buildCard(
                       label: 'DATE',
                       isRequired: true,
@@ -664,7 +767,11 @@ class _DailyTimesheetFormViewState extends State<_DailyTimesheetFormView> {
                                 ],
                               )
                             : Text(
-                                _isEdit ? 'Update Timesheet' : 'Save Timesheet',
+                                _isEdit
+                                    ? 'Update Timesheet'
+                                    : (_isCheckoutFlow
+                                        ? 'Submit & Check Out'
+                                        : 'Save Timesheet'),
                                 style: TextStyle(
                                   fontSize: Responsive.h(14),
                                   fontWeight: FontWeight.w700,
@@ -678,7 +785,8 @@ class _DailyTimesheetFormViewState extends State<_DailyTimesheetFormView> {
             ],
           ),
         );
-      },
+        },
+      ),
     );
   }
 

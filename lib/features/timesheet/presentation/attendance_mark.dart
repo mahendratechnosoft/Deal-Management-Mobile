@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:xpertbiz/features/auth/data/locale_data/hive_service.dart';
+import 'package:xpertbiz/features/daily_timesheet/presentation/helpers/checkout_timesheet_helper.dart';
 import 'package:xpertbiz/features/timesheet/checInUser_bloc/bloc.dart';
 import 'package:xpertbiz/features/timesheet/checInUser_bloc/event.dart';
 import 'package:xpertbiz/features/timesheet/checInUser_bloc/state.dart';
@@ -172,7 +173,13 @@ class _CheckInOutWidgetState extends State<CheckInOutWidget> {
               isLoading: isLoading,
               onTap: () {
                 if (isLoading) return;
-                context.read<CheckInBloc>().add(ToggleCheckIn());
+                handleEmployeePunchAction(
+                  context,
+                  isCheckedIn: running,
+                  onDirectToggle: () {
+                    context.read<CheckInBloc>().add(ToggleCheckIn());
+                  },
+                );
               },
             );
           },
