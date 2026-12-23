@@ -27,6 +27,12 @@ class DrawerMenu extends StatelessWidget {
         visible: user?.moduleAccess.timeSheetAccess == true,
       ),
       DrawerMenuItem(
+        title: 'Daily Timesheet',
+        icon: Icons.edit_calendar_rounded,
+        route: AppRouteName.dailyTimesheet,
+        visible: user?.moduleAccess.dailyTimeSheetAccess == true,
+      ),
+      DrawerMenuItem(
         title: 'Leave Requests',
         icon: Icons.event_note_rounded,
         route: AppRouteName.leaveRequests,

@@ -117,13 +117,18 @@ class ModuleAccessAdapter extends TypeAdapter<ModuleAccess> {
       customerComplianceDelete: fields[97] as bool,
       customerComplianceEdit: fields[98] as bool,
       leaveRequestApprover: (fields[99] as bool?) ?? false,
+      dailyTimeSheetAccess: (fields[100] as bool?) ?? false,
+      dailyTimeSheetViewAll: (fields[101] as bool?) ?? false,
+      dailyTSheetCreate: (fields[102] as bool?) ?? false,
+      dailyTimeSheetDelete: (fields[103] as bool?) ?? false,
+      dailyTimeSheetEdit: (fields[104] as bool?) ?? false,
     );
   }
 
   @override
   void write(BinaryWriter writer, ModuleAccess obj) {
     writer
-      ..writeByte(100)
+      ..writeByte(105)
       ..writeByte(0)
       ..write(obj.moduleAccessId)
       ..writeByte(1)
@@ -323,7 +328,17 @@ class ModuleAccessAdapter extends TypeAdapter<ModuleAccess> {
       ..writeByte(98)
       ..write(obj.customerComplianceEdit)
       ..writeByte(99)
-      ..write(obj.leaveRequestApprover);
+      ..write(obj.leaveRequestApprover)
+      ..writeByte(100)
+      ..write(obj.dailyTimeSheetAccess)
+      ..writeByte(101)
+      ..write(obj.dailyTimeSheetViewAll)
+      ..writeByte(102)
+      ..write(obj.dailyTSheetCreate)
+      ..writeByte(103)
+      ..write(obj.dailyTimeSheetDelete)
+      ..writeByte(104)
+      ..write(obj.dailyTimeSheetEdit);
   }
 
   @override

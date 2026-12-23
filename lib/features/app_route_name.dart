@@ -16,4 +16,6 @@ class AppRouteName {
   static String leaveDetails = '/leave_details';
   static const String leaveRequests = '/leave_requests';
   static const String applyLeave = '/apply_leave';
+  static const String dailyTimesheet = '/daily_timesheet';
+  static const String createDailyTimesheet = '/create_daily_timesheet';
 }

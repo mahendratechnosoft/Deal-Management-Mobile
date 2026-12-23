@@ -24,6 +24,9 @@ import 'package:xpertbiz/features/timesheet/data/service/service.dart';
 import 'package:xpertbiz/features/leave_request/bloc/leave_request_bloc.dart';
 import 'package:xpertbiz/features/leave_request/data/repositories/leave_request_repository.dart';
 import 'package:xpertbiz/features/leave_request/data/services/leave_request_api_service.dart';
+import 'package:xpertbiz/features/daily_timesheet/bloc/daily_timesheet_bloc.dart';
+import 'package:xpertbiz/features/daily_timesheet/data/repositories/daily_timesheet_repository.dart';
+import 'package:xpertbiz/features/daily_timesheet/data/services/daily_timesheet_api_service.dart';
 
 import '../features/Lead/data/repo/repo.dart';
 import '../features/task_module/task_deatils/bloc/bloc.dart';
@@ -43,6 +46,7 @@ void init() {
   sl.registerLazySingleton(() => LeadService(sl()));
   sl.registerLazySingleton(() => CustomerService(sl()));
   sl.registerLazySingleton(() => LeaveRequestApiService(sl()));
+  sl.registerLazySingleton(() => DailyTimesheetApiService(sl()));
 
   sl.registerLazySingleton(() => AuthRepository(sl()));
   sl.registerLazySingleton(() => TaskRepository(sl()));
@@ -52,6 +56,7 @@ void init() {
   sl.registerLazySingleton(() => LeadRepository(sl()));
   sl.registerLazySingleton(() => CustomerRepository(sl()));
   sl.registerLazySingleton(() => LeaveRequestRepository(sl()));
+  sl.registerLazySingleton(() => DailyTimesheetRepository(sl()));
 
   sl.registerFactory(() => AuthBloc(sl()));
   sl.registerFactory(() => TaskBloc(sl()));
@@ -64,4 +69,5 @@ void init() {
   sl.registerFactory(() => CreateCustomerBloc(sl()));
   sl.registerFactory(() => CheckInBloc(sl()));
   sl.registerFactory(() => LeaveRequestBloc(sl()));
+  sl.registerFactory(() => DailyTimesheetBloc(sl()));
 }

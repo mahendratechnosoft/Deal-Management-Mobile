@@ -22,6 +22,9 @@ import 'package:xpertbiz/features/timesheet/data/model/emp_model.dart';
 import 'package:xpertbiz/features/leave_request/presentation/screens/leave_requests_screen.dart';
 import 'package:xpertbiz/features/leave_request/presentation/screens/apply_leave_screen.dart';
 import 'package:xpertbiz/features/leave_request/data/models/leave_request_model.dart';
+import 'package:xpertbiz/features/daily_timesheet/data/models/daily_timesheet_model.dart';
+import 'package:xpertbiz/features/daily_timesheet/presentation/screens/daily_timesheet_screen.dart';
+import 'package:xpertbiz/features/daily_timesheet/presentation/screens/daily_timesheet_form_screen.dart';
 import 'app_transition.dart';
 
 class AppRouter {
@@ -161,6 +164,31 @@ class AppRouter {
           return AppTransition.slide(
             state: state,
             child: ApplyLeaveScreen(initialLeave: initialLeave),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRouteName.dailyTimesheet,
+        pageBuilder: (context, state) => AppTransition.slide(
+          state: state,
+          child: const DailyTimesheetScreen(),
+        ),
+      ),
+      GoRoute(
+        path: AppRouteName.createDailyTimesheet,
+        pageBuilder: (context, state) {
+          final editingEntry = state.extra is DailyTimesheetModel
+              ? state.extra as DailyTimesheetModel
+              : null;
+          final initialDate = state.extra is DateTime
+              ? state.extra as DateTime
+              : null;
+          return AppTransition.slide(
+            state: state,
+            child: DailyTimesheetFormScreen(
+              editingEntry: editingEntry,
+              initialDate: initialDate,
+            ),
           );
         },
       ),

@@ -60,6 +60,11 @@ class ApiConstants {
   static String get getLeaveByIdUrl => "${RoleResolver.rolePath}/getLeaveRequestById";
   static String get getLeaveApproversUrl => "${RoleResolver.rolePath}/getLeaveApproversDropdown";
   static String get updateLeaveUrl => "${RoleResolver.rolePath}/updateLeaveRequest";
+  static String get getAllDailyTimesheetsUrl => "${RoleResolver.rolePath}/getAllDailyTimesheets";
+  static String get getDailyTimesheetByIdUrl => "${RoleResolver.rolePath}/getDailyTimesheetById";
+  static String get createDailyTimesheetUrl => "${RoleResolver.rolePath}/createDailyTimesheet";
+  static String get updateDailyTimesheetUrl => "${RoleResolver.rolePath}/updateDailyTimesheet";
+  static String get deleteDailyTimesheetUrl => "${RoleResolver.rolePath}/deleteDailyTimesheet";
   static String get mediaUploadUrl => "media";
   
   

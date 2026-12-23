@@ -93,6 +93,9 @@ class AuthLocalStorage {
       if (access.timeSheetAccess) {
         return AppRouteName.timesheet;
       }
+      if (access.dailyTimeSheetAccess) {
+        return AppRouteName.dailyTimesheet;
+      }
       if (access.leaveRequestAccess) {
         return AppRouteName.leaveRequests;
       }

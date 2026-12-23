@@ -304,6 +304,21 @@ class ModuleAccess extends HiveObject {
   @HiveField(99)
   final bool leaveRequestApprover;
 
+  @HiveField(100)
+  final bool dailyTimeSheetAccess;
+
+  @HiveField(101)
+  final bool dailyTimeSheetViewAll;
+
+  @HiveField(102)
+  final bool dailyTSheetCreate;
+
+  @HiveField(103)
+  final bool dailyTimeSheetDelete;
+
+  @HiveField(104)
+  final bool dailyTimeSheetEdit;
+
   ModuleAccess({
     required this.moduleAccessId,
     this.adminId,
@@ -405,6 +420,11 @@ class ModuleAccess extends HiveObject {
     required this.customerComplianceDelete,
     required this.customerComplianceEdit,
     this.leaveRequestApprover = false,
+    this.dailyTimeSheetAccess = false,
+    this.dailyTimeSheetViewAll = false,
+    this.dailyTSheetCreate = false,
+    this.dailyTimeSheetDelete = false,
+    this.dailyTimeSheetEdit = false,
   });
 
   factory ModuleAccess.fromJson(Map<String, dynamic> json) {
@@ -509,6 +529,11 @@ class ModuleAccess extends HiveObject {
       customerComplianceDelete: json['customerComplianceDelete'] ?? false,
       customerComplianceEdit: json['customerComplianceEdit'] ?? false,
       leaveRequestApprover: json['leaveRequestApprover'] ?? false,
+      dailyTimeSheetAccess: json['dailyTimeSheetAccess'] ?? false,
+      dailyTimeSheetViewAll: json['dailyTimeSheetViewAll'] ?? false,
+      dailyTSheetCreate: json['dailyTSheetCreate'] ?? false,
+      dailyTimeSheetDelete: json['dailyTimeSheetDelete'] ?? false,
+      dailyTimeSheetEdit: json['dailyTimeSheetEdit'] ?? false,
     );
   }
 
@@ -614,6 +639,11 @@ class ModuleAccess extends HiveObject {
       'customerComplianceDelete': customerComplianceDelete,
       'customerComplianceEdit': customerComplianceEdit,
       'leaveRequestApprover': leaveRequestApprover,
+      'dailyTimeSheetAccess': dailyTimeSheetAccess,
+      'dailyTimeSheetViewAll': dailyTimeSheetViewAll,
+      'dailyTSheetCreate': dailyTSheetCreate,
+      'dailyTimeSheetDelete': dailyTimeSheetDelete,
+      'dailyTimeSheetEdit': dailyTimeSheetEdit,
     };
   }
 }
